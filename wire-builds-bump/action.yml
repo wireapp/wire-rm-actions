@@ -1,14 +1,18 @@
 name: Wire wire-builds bump
 description: >-
-  Points the wire-builds entry of a chart at a published version (version,
-  repo, meta) and bumps the build version, in one commit. Retry-safe: an
-  entry already at the version is a no-op, a commit that raced another one is
-  read again and applied again, and nothing but the two fields may change. An
-  entry above the version is refused unless allow-downgrade says so.
+  Points the wire-builds entries of a component (one chart, or several) at a
+  published version (version, repo, meta) and bumps the build version, in one
+  commit. Retry-safe: entries already at the version are a no-op, a commit
+  that raced another one is read again and applied again, and nothing but
+  .version and those entries may change. An entry above the version is
+  refused unless allow-downgrade says so.
 inputs:
   chart:
-    description: The helmCharts key of the chart in build.json.
-    required: true
+    description: The helmCharts key of the chart in build.json; chart, charts or both, at least one chart.
+    default: ""
+  charts:
+    description: More helmCharts keys, one per line, all set to the same version, repo and meta in the one commit.
+    default: ""
   version:
     description: The chart version.
     required: true
@@ -37,7 +41,7 @@ inputs:
     description: Path of the build file in wire-builds.
     default: build.json
   message:
-    description: Commit message; empty is "Bump <chart> to <version>".
+    description: Commit message; empty is "Bump <chart>[, <chart>...] to <version>".
     default: ""
   bump-build-version:
     description: true bumps the pre-release of the top-level version, false leaves it.
@@ -53,7 +57,7 @@ inputs:
     required: true
 outputs:
   status:
-    description: bumped, or unchanged when the entry was already at the version.
+    description: bumped, or unchanged when every entry was already at the version.
     value: ${{ steps.bump.outputs.status }}
   build-version:
     description: The top-level version of build.json after the step.
@@ -69,6 +73,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         CHART: ${{ inputs.chart }}
+        CHARTS: ${{ inputs.charts }}
         VERSION: ${{ inputs.version }}
         CHART_REPO: ${{ inputs.chart-repo }}
         APP_VERSION: ${{ inputs.app-version }}

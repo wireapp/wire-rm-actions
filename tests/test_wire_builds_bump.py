@@ -10,7 +10,7 @@ from conftest import outputs
 
 SCRIPT = "scripts/wire-builds-bump.sh"
 KEYS = (
-    "CHART", "VERSION", "CHART_REPO", "APP_VERSION", "COMMIT", "COMMIT_URL", "SOURCE_REPOSITORY",
+    "CHART", "CHARTS", "VERSION", "CHART_REPO", "APP_VERSION", "COMMIT", "COMMIT_URL", "SOURCE_REPOSITORY",
     "WIRE_BUILDS_REPOSITORY", "BRANCH", "FILE", "MESSAGE", "BUMP_BUILD_VERSION", "ALLOW_DOWNGRADE", "ATTEMPTS", "RETRY_DELAY",
 )
 SHA = "5d202dc2abc5d98028027309e50661c7a359c7c8"
@@ -169,6 +169,69 @@ def test_a_current_version_that_is_not_semver_is_written_over(wb, tmp_path):
     assert _build(wb)["helmCharts"]["team-settings"]["version"] == "4.24.4"
 
 
+def test_several_charts_in_one_commit(wb, tmp_path):
+    result = _run(wb, tmp_path, CHART="", CHARTS="team-settings\nwire-server\n", VERSION="6.0.0")
+    assert result.returncode == 0, result.stderr
+    out = outputs(result)
+    assert out["status"] == "bumped"
+    assert out["build-version"] == "1.0.0-zulu.5898"
+    build = _build(wb)
+    assert build["version"] == "1.0.0-zulu.5898"
+    assert build["helmCharts"]["team-settings"]["version"] == "6.0.0"
+    assert build["helmCharts"]["team-settings"]["meta"]["keep"] == "me"
+    assert build["helmCharts"]["wire-server"] == {
+        "repo": "https://example.com/charts-develop",
+        "version": "6.0.0",
+        "meta": {"appVersion": "6.0.0", "commit": SHA, "commitURL": f"https://github.com/wireapp/wire-team-settings/commit/{SHA}"},
+    }
+    assert wb.state["commits"] == ["Bump team-settings, wire-server to 6.0.0"]
+    assert "Committed team-settings, wire-server 6.0.0" in result.stdout
+
+
+def test_chart_and_charts_add_up(wb, tmp_path):
+    result = _run(wb, tmp_path, CHART="team-settings", CHARTS="\n  wire-server\r\n\n", VERSION="6.0.0")
+    assert result.returncode == 0, result.stderr
+    build = _build(wb)
+    assert build["helmCharts"]["team-settings"]["version"] == build["helmCharts"]["wire-server"]["version"] == "6.0.0"
+    assert wb.state["commits"] == ["Bump team-settings, wire-server to 6.0.0"]
+
+
+def test_several_charts_rerun_is_a_no_op(wb, tmp_path):
+    assert _run(wb, tmp_path, CHARTS="wire-server", VERSION="6.0.0").returncode == 0
+    wb.load()
+    result = _run(wb, tmp_path, CHARTS="wire-server", VERSION="6.0.0")
+    assert result.returncode == 0, result.stderr
+    assert outputs(result)["status"] == "unchanged"
+    assert wb.load()["commits"] == ["Bump team-settings, wire-server to 6.0.0"]
+
+
+def test_one_chart_left_behind_moves_the_others_too(wb, tmp_path):
+    # team-settings landed, wire-server did not (a rerun after a partial write by hand).
+    assert _run(wb, tmp_path, VERSION="6.0.0").returncode == 0
+    wb.load()
+    result = _run(wb, tmp_path, CHARTS="wire-server", VERSION="6.0.0")
+    assert result.returncode == 0, result.stderr
+    assert outputs(result)["status"] == "bumped"
+    build = _build(wb)
+    assert build["version"] == "1.0.0-zulu.5899"
+    assert build["helmCharts"]["wire-server"]["version"] == "6.0.0"
+
+
+def test_one_chart_above_the_version_stops_them_all(wb, tmp_path):
+    # wire-server is at 5.38.13: 5.0.0 would move it back, so team-settings is not touched either.
+    result = _run(wb, tmp_path, CHARTS="wire-server", VERSION="5.0.0")
+    assert result.returncode == 1
+    assert "wire-server is at 5.38.13 in wireapp/wire-builds@dev, above 5.0.0: refusing to downgrade" in result.stderr
+    assert "commits" not in wb.load()
+
+
+def test_a_new_chart_among_several_needs_the_repo(wb, tmp_path):
+    result = _run(wb, tmp_path, CHARTS="sftd", VERSION="6.0.0")
+    assert result.returncode == 1
+    assert "sftd has no entry (or no repo) in build.json: CHART_REPO is required" in result.stderr
+    assert "commits" not in wb.load()
+
+
 def test_new_entry_needs_the_repo(wb, tmp_path):
     result = _run(wb, tmp_path, CHART="sftd", VERSION="5.6.0")
     assert result.returncode == 1
@@ -207,6 +270,9 @@ def test_build_version_must_be_bumpable(wb, tmp_path, version, message):
     "env, message",
     [
         ({"CHART": "a b"}, "is not a chart name"),
+        ({"CHARTS": "wire-server\na b\n"}, "CHART 'a b' is not a chart name"),
+        ({"CHART": ""}, "CHART or CHARTS is required"),
+        ({"CHARTS": "team-settings\n"}, "a chart is given twice: team-settings"),
         ({"VERSION": "v4.24.4"}, "is not a SemVer version"),
         ({"COMMIT": "abc"}, "is not a full commit sha"),
         ({"CHART_REPO": "http://plain"}, "is not an https:// or oci:// URL"),
