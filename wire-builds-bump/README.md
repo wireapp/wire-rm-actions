@@ -21,8 +21,8 @@
 # wire-builds-bump
 
 > Point the wire-builds entry of a chart at a published version, in one
-> commit. Already there: nothing to do. Another commit landed meanwhile: read
-> again, apply again.
+> commit. Already there: nothing to do. Already further: refused. Another
+> commit landed meanwhile: read again, apply again.
 
 ## Definition
 
@@ -51,6 +51,7 @@ never overwritten.
 | `wire-builds-repository`, `branch`, `file` | no | `wireapp/wire-builds`, `dev`, `build.json` | Where the file is. |
 | `message` | no | `Bump <chart> to <version>` | Commit message. |
 | `bump-build-version` | no | `true` | Bumps the last number of the top-level pre-release (`1.0.0-zulu.5897` to `1.0.0-zulu.5898`). |
+| `allow-downgrade` | no | `false` | `true` lets the entry move below the version it has (a rollback); `false` fails the step instead. |
 | `attempts` | no | `5` | How many times the commit is tried, 5 s apart. |
 | `token` | yes | | `contents: write` on wire-builds, e.g. a fine-grained token or a GitHub App token; never the job's own token, which cannot write there. |
 
@@ -72,6 +73,9 @@ never overwritten.
 2. Reads the file and its blob sha. If the entry already has the version, the
    repo (when given) and every `meta` field given: `status=unchanged`, nothing
    is committed. A rerun after a commit that landed stops here.
+   If the entry is above the version (SemVer precedence), the step fails,
+   unless `allow-downgrade: true`; a current version that is not SemVer is
+   reported and written over.
 3. Writes the new file: the entry's fields set, the other `meta` fields kept,
    the top-level version bumped. Normalized (`jq -S`), the file without
    `.version` and `.helmCharts.<chart>` must equal the one read: anything else
@@ -103,6 +107,12 @@ window where a concurrent bump is lost. The commit is GitHub's, signed by it.
 "did this run push?". So a rerun, a repair or a commit whose answer was lost
 all end with `unchanged`, and the build version is never bumped twice for
 the same chart version.
+
+**Never backwards by accident.** A publication replayed for an old version
+(a repair, a rerun of an old workflow) reaches this step with a version the
+file has already left behind. Writing it would move every deployment built
+from wire-builds back to that version. So an entry above the version fails
+the step, and a rollback says so with `allow-downgrade: true`.
 
 **Two fields, checked.** wire-builds feeds every deployment. A bug in this
 step must not touch another chart: the normalized comparison refuses any

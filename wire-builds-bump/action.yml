@@ -3,7 +3,8 @@ description: >-
   Points the wire-builds entry of a chart at a published version (version,
   repo, meta) and bumps the build version, in one commit. Retry-safe: an
   entry already at the version is a no-op, a commit that raced another one is
-  read again and applied again, and nothing but the two fields may change.
+  read again and applied again, and nothing but the two fields may change. An
+  entry above the version is refused unless allow-downgrade says so.
 inputs:
   chart:
     description: The helmCharts key of the chart in build.json.
@@ -41,6 +42,9 @@ inputs:
   bump-build-version:
     description: true bumps the pre-release of the top-level version, false leaves it.
     default: "true"
+  allow-downgrade:
+    description: "true lets the entry move below the version it has (a rollback); false refuses it."
+    default: "false"
   attempts:
     description: How many times the commit is tried when another commit landed in between.
     default: "5"
@@ -76,5 +80,6 @@ runs:
         FILE: ${{ inputs.file }}
         MESSAGE: ${{ inputs.message }}
         BUMP_BUILD_VERSION: ${{ inputs.bump-build-version }}
+        ALLOW_DOWNGRADE: ${{ inputs.allow-downgrade }}
         ATTEMPTS: ${{ inputs.attempts }}
       run: "$GITHUB_ACTION_PATH/../scripts/wire-builds-bump.sh"

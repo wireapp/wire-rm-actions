@@ -9,6 +9,10 @@
 # again and the change applied again, up to ATTEMPTS times. Before every write, the new file
 # must differ from the one read only in .version and .helmCharts.<chart> (normalized JSON).
 #
+# Never backwards by accident: an entry already above VERSION (SemVer precedence) fails the
+# step, so a publication replayed for an old version cannot move a deployment back. A
+# rollback says so with ALLOW_DOWNGRADE=true.
+#
 # Inputs (environment): GH_TOKEN (contents write on the wire-builds repository), CHART (the
 # helmCharts key), VERSION (the chart version), CHART_REPO (the chart repository URL; empty
 # keeps the current one, required for a new entry), APP_VERSION (meta.appVersion, default
@@ -16,8 +20,8 @@
 # COMMIT_URL (meta.commitURL, default <server>/<SOURCE_REPOSITORY>/commit/<COMMIT>),
 # SOURCE_REPOSITORY (default $GITHUB_REPOSITORY), WIRE_BUILDS_REPOSITORY (default
 # wireapp/wire-builds), BRANCH (default dev), FILE (default build.json), MESSAGE (default
-# "Bump <chart> to <version>"), BUMP_BUILD_VERSION (true | false, default true), ATTEMPTS (5),
-# RETRY_DELAY (5 seconds).
+# "Bump <chart> to <version>"), BUMP_BUILD_VERSION (true | false, default true), ALLOW_DOWNGRADE
+# (true | false, default false), ATTEMPTS (5), RETRY_DELAY (5 seconds).
 #
 # Other meta fields of the entry are kept. Outputs (stdout and $GITHUB_OUTPUT): status
 # (bumped | unchanged), build-version (the top-level version after the step), commit (the
@@ -38,18 +42,19 @@ WIRE_BUILDS_REPOSITORY="${WIRE_BUILDS_REPOSITORY:-wireapp/wire-builds}"
 BRANCH="${BRANCH:-dev}"
 FILE="${FILE:-build.json}"
 BUMP_BUILD_VERSION="${BUMP_BUILD_VERSION:-true}"
+ALLOW_DOWNGRADE="${ALLOW_DOWNGRADE:-false}"
 ATTEMPTS="${ATTEMPTS:-5}"
 RETRY_DELAY="${RETRY_DELAY:-5}"
 
 [[ "$CHART" =~ ^[A-Za-z0-9._-]+$ ]] || die "CHART '${CHART}' is not a chart name"
 "$here/semver.sh" valid "$VERSION" || die "VERSION '${VERSION}' is not a SemVer version"
-[[ "$APP_VERSION" == - || -n "$APP_VERSION" ]] || die "APP_VERSION is empty"
 [[ -z "$COMMIT" || "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "COMMIT '${COMMIT}' is not a full commit sha"
 [[ -z "$CHART_REPO" || "$CHART_REPO" =~ ^(https|oci)://[^[:space:]]+$ ]] || die "CHART_REPO '${CHART_REPO}' is not an https:// or oci:// URL"
 [[ "$WIRE_BUILDS_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "WIRE_BUILDS_REPOSITORY '${WIRE_BUILDS_REPOSITORY}' is not owner/name"
 [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || die "BRANCH '${BRANCH}' has unexpected characters"
 [[ "$FILE" =~ ^[A-Za-z0-9._/-]+$ && "$FILE" != *..* ]] || die "FILE '${FILE}' is not a plain path"
 [[ "$BUMP_BUILD_VERSION" == true || "$BUMP_BUILD_VERSION" == false ]] || die "BUMP_BUILD_VERSION must be true or false"
+[[ "$ALLOW_DOWNGRADE" == true || "$ALLOW_DOWNGRADE" == false ]] || die "ALLOW_DOWNGRADE must be true or false"
 [[ "$ATTEMPTS" =~ ^[1-9][0-9]*$ ]] || die "ATTEMPTS must be a positive number, not '${ATTEMPTS}'"
 [[ "$RETRY_DELAY" =~ ^[0-9]+$ ]] || die "RETRY_DELAY must be a number of seconds, not '${RETRY_DELAY}'"
 
@@ -83,6 +88,20 @@ bump_prerelease() {
   fi
 }
 
+# refuse_downgrade <file>: the entry must not be above VERSION, unless ALLOW_DOWNGRADE. A
+# current version that is not SemVer cannot be compared: said, then written over.
+refuse_downgrade() {
+  local current
+  current="$(jq -r --arg c "$CHART" '.helmCharts[$c].version // ""' "$1")"
+  [[ -n "$current" && "$ALLOW_DOWNGRADE" == false ]] || return 0
+  if ! "$here/semver.sh" valid "$current"; then
+    echo "::warning::${CHART} is at '${current}' in ${WIRE_BUILDS_REPOSITORY}@${BRANCH}, not a SemVer version: cannot tell whether ${VERSION} is a downgrade"
+    return 0
+  fi
+  [[ "$("$here/semver.sh" compare "$current" "$VERSION")" != 1 ]] \
+    || die "${CHART} is at ${current} in ${WIRE_BUILDS_REPOSITORY}@${BRANCH}, above ${VERSION}: refusing to downgrade (ALLOW_DOWNGRADE=true for a rollback)"
+}
+
 # The entry is at the target when every field we set already has its value.
 at_target() {
   jq -e --arg c "$CHART" --arg v "$VERSION" --arg r "$CHART_REPO" --argjson meta "$meta" '
@@ -112,6 +131,7 @@ for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
     emit commit ""
     exit 0
   fi
+  refuse_downgrade "$work/old.json"
   if [[ -z "$CHART_REPO" ]] && ! jq -e --arg c "$CHART" '.helmCharts[$c].repo // empty' "$work/old.json" >/dev/null; then
     die "${CHART} has no entry (or no repo) in ${FILE}: CHART_REPO is required"
   fi

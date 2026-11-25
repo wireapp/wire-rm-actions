@@ -11,7 +11,7 @@ from conftest import outputs
 SCRIPT = "scripts/wire-builds-bump.sh"
 KEYS = (
     "CHART", "VERSION", "CHART_REPO", "APP_VERSION", "COMMIT", "COMMIT_URL", "SOURCE_REPOSITORY",
-    "WIRE_BUILDS_REPOSITORY", "BRANCH", "FILE", "MESSAGE", "BUMP_BUILD_VERSION", "ATTEMPTS", "RETRY_DELAY",
+    "WIRE_BUILDS_REPOSITORY", "BRANCH", "FILE", "MESSAGE", "BUMP_BUILD_VERSION", "ALLOW_DOWNGRADE", "ATTEMPTS", "RETRY_DELAY",
 )
 SHA = "5d202dc2abc5d98028027309e50661c7a359c7c8"
 S3 = "https://s3-eu-west-1.amazonaws.com/public.wire.com/charts-webapp"
@@ -123,6 +123,52 @@ def test_a_landed_commit_is_seen_on_the_retry(wb, tmp_path):
     assert _build(wb)["version"] == "1.0.0-zulu.5898"
 
 
+@pytest.mark.parametrize("version", ["4.24.3", "4.24.4-alpha.5", "4.23.9"])
+def test_a_lower_version_is_refused(wb, tmp_path, version):
+    # team-settings is at 4.24.4-alpha.6: a lower version (a replayed old publication) is a downgrade.
+    result = _run(wb, tmp_path, VERSION=version)
+    assert result.returncode == 1
+    assert f"team-settings is at 4.24.4-alpha.6 in wireapp/wire-builds@dev, above {version}: refusing to downgrade" in result.stderr
+    assert "commits" not in wb.load()
+    assert not any("PUT" in c for c in wb.calls())
+
+
+def test_the_same_version_is_a_no_op_not_a_downgrade(wb, tmp_path):
+    result = _run(wb, tmp_path, VERSION="4.24.4-alpha.6", COMMIT="b" * 40, COMMIT_URL="https://x/commit/b")
+    assert result.returncode == 0, result.stderr
+    assert outputs(result)["status"] == "unchanged"
+
+
+def test_a_rollback_is_asked_for(wb, tmp_path):
+    result = _run(wb, tmp_path, VERSION="4.24.3", ALLOW_DOWNGRADE="true")
+    assert result.returncode == 0, result.stderr
+    assert outputs(result)["status"] == "bumped"
+    assert _build(wb)["helmCharts"]["team-settings"]["version"] == "4.24.3"
+    assert wb.state["commits"] == ["Bump team-settings to 4.24.3"]
+
+
+def test_a_newer_version_landed_in_between_is_a_downgrade(wb, tmp_path):
+    newer = json.loads(json.dumps(BUILD))
+    newer["version"] = "1.0.0-zulu.5898"
+    newer["helmCharts"]["team-settings"]["version"] = "4.24.5"
+    wb.state["contents_race"] = [_text(newer)]
+    result = _run(wb, tmp_path)
+    assert result.returncode == 1
+    assert "attempt 1/5" in result.stdout
+    assert "team-settings is at 4.24.5 in wireapp/wire-builds@dev, above 4.24.4: refusing to downgrade" in result.stderr
+    assert _build(wb)["helmCharts"]["team-settings"]["version"] == "4.24.5"
+
+
+def test_a_current_version_that_is_not_semver_is_written_over(wb, tmp_path):
+    build = json.loads(json.dumps(BUILD))
+    build["helmCharts"]["team-settings"]["version"] = "latest"
+    wb.state["contents"]["dev:build.json"] = _text(build)
+    result = _run(wb, tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "::warning::team-settings is at 'latest' in wireapp/wire-builds@dev, not a SemVer version" in result.stdout
+    assert _build(wb)["helmCharts"]["team-settings"]["version"] == "4.24.4"
+
+
 def test_new_entry_needs_the_repo(wb, tmp_path):
     result = _run(wb, tmp_path, CHART="sftd", VERSION="5.6.0")
     assert result.returncode == 1
@@ -166,6 +212,7 @@ def test_build_version_must_be_bumpable(wb, tmp_path, version, message):
         ({"CHART_REPO": "http://plain"}, "is not an https:// or oci:// URL"),
         ({"FILE": "../build.json"}, "is not a plain path"),
         ({"BUMP_BUILD_VERSION": "yes"}, "must be true or false"),
+        ({"ALLOW_DOWNGRADE": "yes"}, "ALLOW_DOWNGRADE must be true or false"),
         ({"ATTEMPTS": "0"}, "must be a positive number"),
         ({"COMMIT_URL": "", "SOURCE_REPOSITORY": ""}, "COMMIT_URL or SOURCE_REPOSITORY is required"),
     ],
