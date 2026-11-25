@@ -18,20 +18,20 @@
 # The tag state: absent, or present at the target commit (a publication completed earlier);
 # present at another commit fails.
 #
-# A rerun after the publication (IF_PUBLISHED=resume, the default): resolve and publish accept
-# the release once it is published, provided its tag exists at the commit it targets (and at
+# A published release fails resolve and publish (IF_PUBLISHED=fail, the default): a workflow
+# run for a version already out stops before it redoes anything. A workflow that replays the
+# steps after the tag asks for it with IF_PUBLISHED=resume: resolve and publish then accept the
+# release once it is published, provided its tag exists at the commit it targets (and at
 # EXPECTED_COMMIT when given). resolve downloads its assets as for a draft; publish changes
 # nothing, after checking each REPLACE_ASSETS file against the published asset (the manifest
 # without its `publication` block, any other file byte for byte), and fails on a difference.
-# The steps after the publication can then run again. IF_PUBLISHED=fail refuses a published
-# release, as before.
 #
 # Inputs (environment): GH_TOKEN, REPO (owner/name, default $GITHUB_REPOSITORY), MODE,
 # VERSION, TAG_PREFIX (default v);
 # create: TARGET (full commit sha), TITLE (default the tag), BODY_FILE, PRERELEASE (auto: the
 #   version has a pre-release suffix), ASSETS (paths, one per line), CREATE_ATTEMPTS (5),
 #   CREATE_DELAY (3 seconds);
-# resolve, publish: RELEASE_ID, EXPECTED_COMMIT, IF_PUBLISHED (resume, fail);
+# resolve, publish: RELEASE_ID, EXPECTED_COMMIT, IF_PUBLISHED (fail, resume);
 # resolve: ASSET_DIR (default $RUNNER_TEMP/release-assets), DOWNLOAD (none, manifest,
 #   manifest-files, all), MANIFEST_NAME (release-manifest.json), ASSETS (more asset names);
 # publish: REPLACE_ASSETS (<path> or <name>=<path>, one per line), MAKE_LATEST (auto, true,
@@ -53,7 +53,7 @@ TAG_PREFIX="${TAG_PREFIX-v}"
 RELEASE_ID="${RELEASE_ID:-}"
 EXPECTED_COMMIT="${EXPECTED_COMMIT:-}"
 MANIFEST_NAME="${MANIFEST_NAME:-release-manifest.json}"
-IF_PUBLISHED="${IF_PUBLISHED:-resume}"
+IF_PUBLISHED="${IF_PUBLISHED:-fail}"
 SERVER_URL="${GITHUB_SERVER_URL:-https://github.com}"
 
 # A release asset name: one plain file name, never a path.
@@ -445,7 +445,7 @@ main() {
   [[ "$TAG_PREFIX" =~ ^[A-Za-z0-9._/-]*$ ]] || die "tag-prefix '${TAG_PREFIX}' has unexpected characters"
   [[ -z "$RELEASE_ID" || "$RELEASE_ID" =~ ^[0-9]+$ ]] || die "release-id '${RELEASE_ID}' is not numeric"
   [[ -z "$EXPECTED_COMMIT" || "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "expected-commit '${EXPECTED_COMMIT}' is not a full commit sha"
-  [[ "$IF_PUBLISHED" == resume || "$IF_PUBLISHED" == fail ]] || die "if-published must be resume or fail (got: '${IF_PUBLISHED}')"
+  [[ "$IF_PUBLISHED" == fail || "$IF_PUBLISHED" == resume ]] || die "if-published must be fail or resume (got: '${IF_PUBLISHED}')"
   tag="${TAG_PREFIX}${VERSION}"
   case "$MODE" in
     create) create "$tag" ;;

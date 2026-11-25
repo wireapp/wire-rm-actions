@@ -202,12 +202,14 @@ def test_resolve_refuses_a_path_in_the_manifest(draft, tmp_path):
 @pytest.mark.parametrize(
     "change, env, message",
     [
+        ({"draft": False}, {"RELEASE_ID": "101"}, "is not a draft"),
         ({"draft": False}, {"RELEASE_ID": "101", "IF_PUBLISHED": "fail"}, "is not a draft"),
-        ({"draft": False}, {"RELEASE_ID": "101"}, "is published but its tag v1.41.4 does not exist"),
+        ({"draft": False}, {"RELEASE_ID": "101", "IF_PUBLISHED": "resume"}, "is published but its tag v1.41.4 does not exist"),
         ({"tag_name": "v9.9.9"}, {"RELEASE_ID": "101"}, "expected 'v1.41.4'"),
         ({}, {"EXPECTED_COMMIT": OTHER}, f"expected '{OTHER}'"),
+        ({"draft": False}, {}, "expected exactly one draft release for tag v1.41.4, found 0"),
         ({"draft": False}, {"IF_PUBLISHED": "fail"}, "expected exactly one draft release for tag v1.41.4, found 0"),
-        ({}, {"IF_PUBLISHED": "maybe"}, "if-published must be resume or fail"),
+        ({}, {"IF_PUBLISHED": "maybe"}, "if-published must be fail or resume"),
     ],
 )
 def test_resolve_refuses(draft, tmp_path, change, env, message):
@@ -425,11 +427,17 @@ def test_publish_failure_without_a_body(draft, tmp_path):
     assert "could not publish release 101 (publishing creates the tag v1.41.4" in result.stderr
 
 
-def test_publish_refuses_a_published_release(draft, tmp_path):
+@pytest.mark.parametrize("env", [{}, {"IF_PUBLISHED": "fail"}])
+def test_publish_refuses_a_published_release(draft, tmp_path, env):
     draft.state["releases"][0]["draft"] = False
-    result = _run(draft, tmp_path, MODE="publish", RELEASE_ID="101", MAKE_LATEST="false", IF_PUBLISHED="fail")
+    result = _run(draft, tmp_path, MODE="publish", RELEASE_ID="101", MAKE_LATEST="false", **env)
     assert result.returncode == 1
     assert "is not a draft" in result.stderr
+
+
+def _resume(gh, tmp_path, **env):
+    """A run that asks to accept a published release, as the repair-publication template does."""
+    return _run(gh, tmp_path, IF_PUBLISHED="resume", **env)
 
 
 @pytest.fixture
@@ -452,8 +460,17 @@ def _rerun_manifest(tmp_path, **change) -> Path:
     return path
 
 
+def test_a_published_release_fails_by_default(published, tmp_path):
+    result = _run(published, tmp_path, MODE="resolve")
+    assert result.returncode == 1
+    assert "expected exactly one draft release for tag v1.41.4, found 0" in result.stderr
+    result = _run(published, tmp_path, MODE="publish", RELEASE_ID="101", SOURCE_REF="dev")
+    assert result.returncode == 1
+    assert "is not a draft" in result.stderr
+
+
 def test_resolve_resumes_a_published_release(published, tmp_path):
-    result = _run(published, tmp_path, MODE="resolve", DOWNLOAD="manifest-files", ASSET_DIR=str(tmp_path / "again"))
+    result = _resume(published, tmp_path, MODE="resolve", DOWNLOAD="manifest-files", ASSET_DIR=str(tmp_path / "again"))
     assert result.returncode == 0, result.stderr
     out = outputs(result)
     assert out["id"] == "101"
@@ -473,7 +490,7 @@ def test_resolve_of_a_draft_is_not_published(draft, tmp_path):
 def test_publish_resumes_without_writing(published, tmp_path):
     before = len(published.calls())
     summary = tmp_path / "summary.md"
-    result = _run(
+    result = _resume(
         published, tmp_path, MODE="publish", RELEASE_ID="101", SOURCE_REF="dev", EXPECTED_COMMIT=SHA,
         REPLACE_ASSETS=f"release-manifest.json={_rerun_manifest(tmp_path)}\n", GITHUB_STEP_SUMMARY=str(summary),
     )
@@ -490,17 +507,17 @@ def test_publish_resumes_without_writing(published, tmp_path):
 
 
 def test_publish_resumes_by_tag(published, tmp_path):
-    result = _run(published, tmp_path, MODE="publish", SOURCE_REF="dev")
+    result = _resume(published, tmp_path, MODE="publish", SOURCE_REF="dev")
     assert result.returncode == 0, result.stderr
     assert outputs(result)["already-published"] == "true"
 
 
 def test_publish_resume_compares_other_assets_byte_for_byte(published, tmp_path, files):
-    result = _run(published, tmp_path, MODE="publish", REPLACE_ASSETS=str(files / "release-note.md"))
+    result = _resume(published, tmp_path, MODE="publish", REPLACE_ASSETS=str(files / "release-note.md"))
     assert result.returncode == 0, result.stderr
     changed = tmp_path / "release-note.md"
     changed.write_text("# 1.41.4, rewritten\n")
-    result = _run(published, tmp_path, MODE="publish", REPLACE_ASSETS=str(changed))
+    result = _resume(published, tmp_path, MODE="publish", REPLACE_ASSETS=str(changed))
     assert result.returncode == 1
     assert "already published with another release-note.md" in result.stderr
 
@@ -513,7 +530,7 @@ def test_publish_resume_compares_other_assets_byte_for_byte(published, tmp_path,
     ],
 )
 def test_publish_resume_refuses_another_manifest(published, tmp_path, change, message):
-    result = _run(
+    result = _resume(
         published, tmp_path, MODE="publish", RELEASE_ID="101",
         REPLACE_ASSETS=f"release-manifest.json={_rerun_manifest(tmp_path, **change)}\n",
     )
@@ -524,27 +541,27 @@ def test_publish_resume_refuses_another_manifest(published, tmp_path, change, me
 def test_publish_resume_refuses_a_missing_asset(published, tmp_path):
     extra = tmp_path / "new-asset.txt"
     extra.write_text("x")
-    result = _run(published, tmp_path, MODE="publish", REPLACE_ASSETS=str(extra))
+    result = _resume(published, tmp_path, MODE="publish", REPLACE_ASSETS=str(extra))
     assert result.returncode == 1
     assert "is not on the published release" in result.stderr
 
 
 def test_resume_refuses_another_commit(published, tmp_path):
-    result = _run(published, tmp_path, MODE="publish", EXPECTED_COMMIT=OTHER)
+    result = _resume(published, tmp_path, MODE="publish", EXPECTED_COMMIT=OTHER)
     assert result.returncode == 1
     assert f"expected '{OTHER}'" in result.stderr
 
 
 def test_resume_refuses_a_moved_tag(published, tmp_path):
     published.state["refs"] = [{"ref": "refs/tags/v1.41.4", "object": {"type": "commit", "sha": OTHER}}]
-    result = _run(published, tmp_path, MODE="resolve")
+    result = _resume(published, tmp_path, MODE="resolve")
     assert result.returncode == 1
     assert f"already exists at {OTHER}" in result.stderr
 
 
 def test_resume_refuses_a_draft_next_to_the_published_release(published, tmp_path):
     published.state["releases"].append({**published.state["releases"][0], "id": 102, "draft": True})
-    result = _run(published, tmp_path, MODE="resolve")
+    result = _resume(published, tmp_path, MODE="resolve")
     assert result.returncode == 1
     assert "has a published release and 1 draft(s)" in result.stderr
 

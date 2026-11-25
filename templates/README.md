@@ -17,14 +17,15 @@ the actions at `@dev`; `make release-prep` points them at the release.
 A publication that fails **before** the tag is rerun as is: every step up to
 the publication of the draft is idempotent.
 
-A publication that fails **after** the tag can be rerun as well:
-[draft-release](../draft-release/README.md) resumes on a published release
-(same commit, same manifest) and changes nothing on it, so the later steps
-run again. `repair-publication.yml` is for the other cases: the original run
-is too old to rerun, one step must be replayed on its own, or the declaration
-must go out again after a fix in the release manager. It needs a typed
-confirmation (`v<version>`), a reason, and the approval of the
-`release-publication` environment.
+A publication that fails **after** the tag is repaired with
+`repair-publication.yml`: it asks [draft-release](../draft-release/README.md)
+to accept the published release (`if-published: resume`, which a publication
+workflow does not pass, so a publication run again for a version already out
+fails instead), checks the assets against the manifest, and replays the
+steps asked for. It also serves when one step must be replayed on its own, or
+when the declaration must go out again after a fix in the release manager.
+It needs a typed confirmation (`v<version>`), a reason, and the approval of
+the `release-publication` environment.
 
 ## One publication at a time
 

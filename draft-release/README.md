@@ -43,16 +43,18 @@ absent, or already at the target commit (a publication completed earlier),
 never at another commit. The sha256 of the downloaded assets is checked by
 [release-manifest](../release-manifest/README.md) `verify`, not here.
 
-A rerun after the publication resumes instead of failing (`if-published:
-resume`, the default). `resolve` accepts the release an earlier run
-published, when its tag exists at the commit it targets (and at
-`expected-commit`), and downloads its assets as for a draft. `publish` then
-writes nothing: each `replace-assets` file must match the published asset,
-the manifest without its `publication` block (a manifest completed by
-another tool may carry another date), any other file byte for byte. A difference fails the step.
-So a publication that broke after the tag (declaration, S3 chart, wire-builds)
-is replayed by running the publication again, and every step before the tag
-is already idempotent. `if-published: fail` keeps the strict behaviour.
+A release already published fails `resolve` and `publish` (`if-published:
+fail`, the default): a publication run again for a version that is out stops
+there. A workflow made to replay the steps after the tag (declaration, S3
+chart, wire-builds), such as the
+[repair-publication template](../templates/README.md), asks for `if-published:
+resume`. `resolve` then accepts the release an earlier run published, when
+its tag exists at the commit it targets (and at `expected-commit`), and
+downloads its assets as for a draft. `publish` writes nothing: each
+`replace-assets` file must match the published asset, the manifest without
+its `publication` block (a manifest completed by another tool may carry
+another date), any other file byte for byte. A difference fails the step.
+Every step before the tag is idempotent already.
 
 `make-latest: auto` is `true` for a GA whose `source-ref` matches
 `latest-branches`, unless a newer GA tag already exists (it went out while
@@ -72,7 +74,7 @@ the approval waited); `false` otherwise.
 | `prerelease` | create | `auto` (the version has a `-` suffix), `true` or `false`. |
 | `assets` | create, resolve | create: files to attach, one per line; resolve: more asset names to download. |
 | `release-id`, `expected-commit` | resolve, publish | The draft id (empty: found by tag) and the commit it must target. |
-| `if-published` | resolve, publish | `resume` (default): a release published by an earlier run is checked and accepted, `publish` changes nothing; `fail`: refused. |
+| `if-published` | resolve, publish | `fail` (default): a release already published fails the step; `resume`: it is checked and accepted, `publish` changes nothing. |
 | `asset-dir` | resolve | Default `$RUNNER_TEMP/release-assets`. |
 | `download` | resolve | `none`, `manifest` (default), `manifest-files` (the manifest and every `file` of its `artifacts` and `documents`) or `all`. |
 | `manifest-name` | resolve | Default `release-manifest.json`. |
@@ -169,10 +171,13 @@ a guess.
 born there, on the commit the draft targets. A tag at another commit stops
 the publication before anything changes.
 
-**A rerun resumes, it never rewrites.** Once the tag exists, the steps after
-it (the declaration, the S3 chart, the wire-builds bump) still have to run,
-and a failure among them used to leave no way back but manual commands. A
-published release is now accepted on a rerun, but only when it is the same
-release: same tag, same commit, same frozen manifest and same documents.
-Nothing is uploaded or patched on it, so the first run's `publication` block
-stays the record.
+**A replay is asked for, and never rewrites.** Once the tag exists, the
+steps after it (the declaration, the S3 chart, the wire-builds bump) still
+have to run, and a failure among them used to leave no way back but manual
+commands. A published release can now be accepted, but only by a workflow
+that says `if-published: resume`, and only when it is the same release: same
+tag, same commit, same frozen manifest and same documents. Nothing is
+uploaded or patched on it, so the first run's `publication` block stays the
+record. The default stays `fail`: a publication workflow dispatched for a
+version already out, by mistake or for an old version, stops before it
+declares, pushes or bumps anything again.

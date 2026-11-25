@@ -26,6 +26,11 @@ def test_actions_exist_at_one_ref(template: Path):
     assert len({ref for _, ref in uses}) == 1, f"{template.name}: several refs"
 
 
+def test_the_repair_asks_to_accept_the_published_release():
+    text = (ROOT / "templates" / "repair-publication.yml").read_text()
+    assert "if-published: resume" in text
+
+
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda p: p.name)
 def test_publication_lock(template: Path):
     text = template.read_text()

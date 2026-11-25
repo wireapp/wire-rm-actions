@@ -72,14 +72,16 @@ jobs:
             echo "Reason: ${REASON}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # With contents: read a draft is invisible: a version that is not published (a draft
-      # still to publish, or no release at all) stops here, with "found 0".
+      # The one place a published release is accepted (if-published: resume). With contents:
+      # read a draft is invisible: a version that is not published (a draft still to publish,
+      # or no release at all) stops here, with "found 0".
       - name: Resolve the published release
         id: release
         uses: wireapp/wire-rm-actions/draft-release@dev
         with:
           mode: resolve
           version: ${{ inputs.version }}
+          if-published: resume
           download: manifest-files
           asset-dir: ${{ runner.temp }}/release
 

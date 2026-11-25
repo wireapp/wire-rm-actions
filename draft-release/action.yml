@@ -3,8 +3,9 @@ description: >-
   The draft GitHub Release of a release candidate (ADR-0021 sections 3 and 4).
   create opens the draft with its body and assets; resolve finds and checks
   the draft and downloads its assets; publish replaces assets, decides
-  make_latest and publishes the draft, which creates the tag. A rerun after
-  the publication resumes: the published release is checked, not changed.
+  make_latest and publishes the draft, which creates the tag. A published
+  release fails the step, unless if-published is resume: then it is checked,
+  not changed, and the steps after the tag can run again.
 inputs:
   mode:
     description: create, resolve or publish.
@@ -37,8 +38,8 @@ inputs:
     description: "resolve, publish: the commit the draft must target (optional)."
     default: ""
   if-published:
-    description: "resolve, publish: resume (a release published by an earlier run is checked and accepted, publish changes nothing) or fail."
-    default: resume
+    description: "resolve, publish: fail on a release already published, or resume (the published release is checked and accepted, publish changes nothing)."
+    default: fail
   asset-dir:
     description: "resolve: where the assets are downloaded, default $RUNNER_TEMP/release-assets."
     default: ""
