@@ -22,6 +22,26 @@ clearer messages and a few fixes.
   published version.
 - **release-manifest** writes the manifest of a chart-only component
   (`chart-only: true`), such as a chart that repackages an upstream release.
+- **release-manifest** `complete` keeps the first `publication` block when the
+  manifest is completed again with the same digests, so a replayed
+  publication declares the release as first published.
+- **publish-chart** pulls the chart back after a `chart-file` push: it must
+  have the sha256 of the file and the digest the push printed.
+- **draft-release** fails on a release already published, as before, and
+  accepts it when the workflow says `if-published: resume`: same tag, same
+  commit, same manifest and documents, nothing uploaded or patched. The
+  steps after the tag can then run again.
+- **wire-builds-bump**, a new action, points the wire-builds entries of a
+  component at a published version in one commit through the contents API:
+  a no-op when already there, read again and applied again when another
+  commit landed, and refused when an entry is above the version
+  (`allow-downgrade: true` for a rollback). Several charts move together.
+- **notify-rm** names a version locked in the release manager (HTTP 409): the
+  same record again is accepted, a different one for a locked version is not.
+- A `templates/` folder with `repair-publication.yml`, a workflow a component
+  copies to replay the steps after the tag (declaration, S3 chart,
+  wire-builds) from the assets of a published release, under the
+  `release-publication` environment and the publication concurrency group.
 - **version** reads an anchor tag `vX.Y.Z-0`: it names the next release of a
   branch where no release tag leads to it. Dev builds are `X.Y.Z-<ts>.g<sha7>`
   until then, and release mode gives `X.Y.Z` or `X.Y.Z-<channel>.1`. When a GA
@@ -38,6 +58,11 @@ clearer messages and a few fixes.
   [docs/releasing.md](https://github.com/wireapp/wire-rm-actions/blob/dev/docs/releasing.md) as the written contract.
 
 ## Upgrade
+
+A rerun of a publication workflow for a version already out now stops at
+`draft-release` `resolve`, as in 0.1.0. To replay the steps after the tag,
+copy `templates/repair-publication.yml` into the component, or pass
+`if-published: resume` in a workflow meant for that.
 
 Replace the pinned commit of `v0.1.0` with the one of `v0.2.0` in every
 `uses: wireapp/wire-rm-actions/...` line and in the reusable workflow
