@@ -251,12 +251,13 @@ declare_to() {
     head -c 500 "$response" || true
     echo
     echo "::$stop::"
-    if [[ $code == 401 || $code == 403 ]]; then
-      # A configuration error, never an outage. The release manager says why
-      # in the JSON message of its answer: quoted, one line, 200 characters at
-      # most, control characters and backticks removed (it also goes into the
-      # Markdown summary); annotate escapes the rest. The runner sets
-      # GITHUB_REPOSITORY and GITHUB_REPOSITORY_ID, neither is a secret.
+    if [[ $code == 401 || $code == 403 || $code == 409 ]]; then
+      # A configuration error or a conflict, never an outage. The release
+      # manager says why in the JSON message of its answer: quoted, one line,
+      # 200 characters at most, control characters and backticks removed (it
+      # also goes into the Markdown summary); annotate escapes the rest. The
+      # runner sets GITHUB_REPOSITORY and GITHUB_REPOSITORY_ID, neither is a
+      # secret.
       repository="${GITHUB_REPOSITORY:-this repository}"
       [[ -z ${GITHUB_REPOSITORY_ID:-} ]] || repository="$repository (id ${GITHUB_REPOSITORY_ID})"
       message=$(jq -rs 'first(.[] | objects | .message? // empty) // empty' "$response" 2>/dev/null | tr -d '[:cntrl:]`' | head -c 200 || true)
@@ -287,11 +288,19 @@ declare_to() {
           "the ingest token was not accepted$detail: it is unknown or expired, issue a new one for $COMPONENT and update the secret; $not_declared"
         summary "- release manager $name: not declared, HTTP 401, the ingest token was not accepted${message:+ (\`$message\`)}." \
           "  Issue a new ingest token for \`$COMPONENT\` in the release manager and update the secret."
-      else
+      elif [[ $code == 403 ]]; then
         annotate warning "rm-$name declaration refused (HTTP 403)" \
           "the $credential of $repository was accepted but the declaration was refused$detail: $COMPONENT is not among the components it may declare, or a rule of the release manager refused the record; $not_declared"
         summary "- release manager $name: not declared, HTTP 403, the $credential was accepted but the declaration refused${message:+ (\`$message\`)}." \
           "  Add \`$COMPONENT\` to the components the repository (or the token) may declare in the release manager, or read the reason above: a prod rule can refuse a declaration made outside the release environment or a dev build outside a trunk or release branch."
+      else
+        # The version is locked (part of a published bundle) and this record
+        # differs from the one declared first. The same record again is
+        # accepted as a no-op, so a replay sends the manifest as published.
+        annotate warning "rm-$name version locked (HTTP 409)" \
+          "$COMPONENT $VERSION is declared there and locked, and this record differs from the one it holds$detail: the same record again is accepted, so replay it from the release as published (its manifest, with the first publication block), or publish a new version; $not_declared"
+        summary "- release manager $name: not declared, HTTP 409, \`$COMPONENT $VERSION\` is locked there and this record differs from the one declared first${message:+ (\`$message\`)}." \
+          "  The same record again is accepted as a no-op: replay the declaration from the release as published (its manifest keeps the first publication block), or publish a new version."
       fi
       return 1
     fi

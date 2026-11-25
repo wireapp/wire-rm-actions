@@ -27,6 +27,14 @@ when the declaration must go out again after a fix in the release manager.
 It needs a typed confirmation (`v<version>`), a reason, and the approval of
 the `release-publication` environment.
 
+## The declaration, sent again
+
+The release manager takes a record identical to the one it holds as a no-op,
+and refuses with `409` a different record for a version locked in a published
+bundle. So the repair declares the release exactly as published: the manifest
+comes from the release asset, with the `publication` block of the first run,
+and the chart digest is read back from the registry, not pushed again.
+
 ## One publication at a time
 
 The publish-release workflow of a component and the repair share one
