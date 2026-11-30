@@ -148,7 +148,10 @@ recovery path:
   write*: the publication mints its token (`actions/create-github-app-token`)
   because `GITHUB_TOKEN` cannot bypass the creation ruleset. Its client id and
   private key are the secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`
-  of the environment `release-publication`, readable by no other job.
+  of the environment `release-publication`, readable by no other job. The caller
+  still names them (`RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}`),
+  which resolves empty there: in the publishing job, which sets the environment, the
+  environment values replace them, and unnamed they would arrive empty.
 - Variables `RM_STAGING_URL` and `RM_PROD_URL` (a public repository reads
   them as secrets instead). Audiences `wire-release-manager-staging` and
   `wire-release-manager-prod`.

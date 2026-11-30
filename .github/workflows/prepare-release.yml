@@ -227,6 +227,9 @@ jobs:
     secrets:
       RM_STAGING_URL: ${{ secrets.RM_STAGING_URL }}
       RM_PROD_URL: ${{ secrets.RM_PROD_URL }}
+      # Environment secrets of the called job: named here, they are replaced there.
+      RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
     with:
       version: ${{ needs.candidate.outputs.version }}
       release_id: ${{ needs.candidate.outputs.release_id }}
