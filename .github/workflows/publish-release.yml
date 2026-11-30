@@ -159,12 +159,29 @@ jobs:
           delimiter="rm_$(openssl rand -hex 16)"
           printf 'description<<%s\n%s\n%s\n' "$delimiter" "$(cat "$NOTE")" "$delimiter" >> "$GITHUB_OUTPUT"
 
+      # The tag ruleset only lets the release managers create v* tags, and GITHUB_TOKEN
+      # cannot bypass it: the release App can, and only this job, past the reviewers'
+      # approval, reads its credentials (environment secrets). The token is limited to
+      # this repository and to contents: write, goes to the publication alone, and is
+      # revoked when the job ends. Nothing to mint when a rerun finds the release published.
+      - name: Create the release App token
+        id: app-token
+        if: steps.draft.outputs.draft == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: wireapp
+          repositories: wire-rm-actions
+          permission-contents: write
+
       # The last write: the tag is born here, on the source commit.
       - name: Publish the draft release
         id: publish
         if: steps.draft.outputs.draft == 'true'
         uses: ./draft-release
         with:
+          token: ${{ steps.app-token.outputs.token }}
           mode: publish
           version: ${{ inputs.version }}
           release-id: ${{ steps.draft.outputs.id }}

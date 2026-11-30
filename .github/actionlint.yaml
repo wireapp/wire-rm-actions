@@ -3,3 +3,10 @@
 config-variables:
   - RM_STAGING_URL
   - RM_PROD_URL
+
+# Secrets of the environment release-publication, read by the job of a reusable workflow:
+# actionlint only knows the secrets declared under workflow_call (1.7.12, the latest).
+paths:
+  .github/workflows/publish-release.yml:
+    ignore:
+      - 'property "release_app_(id|private_key)" is not defined in object type'
