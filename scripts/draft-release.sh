@@ -9,7 +9,10 @@
 #            eventually consistent; more than one match is a conflict);
 #   resolve  find the draft (RELEASE_ID, else the only draft with the tag), check it is a
 #            draft with the expected tag and target, check the tag state, and download its
-#            assets into ASSET_DIR (DOWNLOAD); the sha256 checks are release-manifest verify;
+#            assets into ASSET_DIR (DOWNLOAD); the sha256 checks are release-manifest verify.
+#            ALLOW_PUBLISHED=true also accepts the release once published (a step after the
+#            publication, such as its declaration, rerun): RELEASE_ID, else the only
+#            published release with the tag;
 #   publish  the same checks, replace REPLACE_ASSETS on the draft, decide make_latest and
 #            publish the draft (draft=false), which creates the tag on its target commit.
 #
@@ -23,13 +26,15 @@
 #   CREATE_DELAY (3 seconds);
 # resolve, publish: RELEASE_ID, EXPECTED_COMMIT;
 # resolve: ASSET_DIR (default $RUNNER_TEMP/release-assets), DOWNLOAD (none, manifest,
-#   manifest-files, all), MANIFEST_NAME (release-manifest.json), ASSETS (more asset names);
+#   manifest-files, all), MANIFEST_NAME (release-manifest.json), ASSETS (more asset names),
+#   ALLOW_PUBLISHED (false);
 # publish: REPLACE_ASSETS (<path> or <name>=<path>, one per line), MAKE_LATEST (auto, true,
 #   false, legacy), SOURCE_REF, LATEST_BRANCHES (regex, default ^dev$).
 #
 # Outputs (stdout and $GITHUB_OUTPUT): id, tag, url; create: published-url; resolve:
-# target-commitish, prerelease, tag-exists, asset-dir, manifest, body-file; publish:
-# make-latest.
+# target-commitish, prerelease, draft, tag-exists, asset-dir, manifest, body-file,
+# released-at (the publication date YYYY-MM-DD, empty for a draft); publish: make-latest,
+# released-at.
 set -euo pipefail
 export LC_ALL=C
 # shellcheck source=scripts/lib.sh
@@ -41,6 +46,7 @@ VERSION="${VERSION:-}"
 TAG_PREFIX="${TAG_PREFIX-v}"
 RELEASE_ID="${RELEASE_ID:-}"
 EXPECTED_COMMIT="${EXPECTED_COMMIT:-}"
+ALLOW_PUBLISHED="${ALLOW_PUBLISHED:-false}"
 MANIFEST_NAME="${MANIFEST_NAME:-release-manifest.json}"
 SERVER_URL="${GITHUB_SERVER_URL:-https://github.com}"
 
@@ -91,18 +97,25 @@ check_tag_state() {
   fi
 }
 
-# The draft of the tag, checked: prints the release JSON.
+# The draft of the tag, checked: prints the release JSON. With allow-published (resolve only),
+# the release may be published already: its id, else the only published release with the tag.
 resolve_draft() {
-  local tag="$1" id="$RELEASE_ID" matches count data
+  local tag="$1" allow="${2:-false}" id="$RELEASE_ID" matches count data
   if [[ -z "$id" ]]; then
     # GitHub permits several drafts sharing a tag_name: exactly one must match.
     matches="$(releases_for_tag "$tag")" || die "could not list the releases of ${REPO}"
     count="$(jq '[.[] | select(.draft == true)] | length' <<<"$matches")"
-    [[ "$count" -eq 1 ]] || die "expected exactly one draft release for tag ${tag}, found ${count}"
-    id="$(jq -r '[.[] | select(.draft == true)][0].id' <<<"$matches")"
+    if [[ "$count" -eq 0 && "$allow" == true ]]; then
+      count="$(jq '[.[] | select(.draft == false)] | length' <<<"$matches")"
+      [[ "$count" -eq 1 ]] || die "expected exactly one draft or published release for tag ${tag}, found ${count}"
+      id="$(jq -r '[.[] | select(.draft == false)][0].id' <<<"$matches")"
+    else
+      [[ "$count" -eq 1 ]] || die "expected exactly one draft release for tag ${tag}, found ${count}"
+      id="$(jq -r '[.[] | select(.draft == true)][0].id' <<<"$matches")"
+    fi
   fi
   data="$(gh api "repos/${REPO}/releases/${id}")" || die "could not read release ${id} of ${REPO}"
-  [[ "$(jq -r '.draft' <<<"$data")" == true ]] \
+  [[ "$allow" == true || "$(jq -r '.draft' <<<"$data")" == true ]] \
     || die "release ${id} (tag $(jq -r '.tag_name' <<<"$data")) is not a draft: refusing to publish"
   [[ "$(jq -r '.tag_name' <<<"$data")" == "$tag" ]] \
     || die "release ${id} has tag_name '$(jq -r '.tag_name' <<<"$data")', expected '${tag}'"
@@ -110,6 +123,11 @@ resolve_draft() {
     die "release ${id} targets '$(jq -r '.target_commitish' <<<"$data")', expected '${EXPECTED_COMMIT}'"
   fi
   printf '%s\n' "$data"
+}
+
+# The publication date of a release (YYYY-MM-DD), empty for a draft.
+released_at() {
+  jq -r 'if .draft == true then "" else ((.published_at // "") | split("T")[0] // "") end' <<<"$1"
 }
 
 create() {
@@ -201,10 +219,10 @@ resolve() {
   plain_name "$MANIFEST_NAME" || die "manifest-name '${MANIFEST_NAME}' is not a plain file name"
   [[ -n "$dir" ]] || dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/release-assets"
 
-  data="$(resolve_draft "$tag")"
+  data="$(resolve_draft "$tag" "$ALLOW_PUBLISHED")"
   id="$(jq -r '.id' <<<"$data")"
   target="$(jq -r '.target_commitish' <<<"$data")"
-  echo "Resolved draft release ${id} (tag ${tag}, target ${target})"
+  echo "Resolved $(jq -r 'if .draft == true then "draft" else "published" end' <<<"$data") release ${id} (tag ${tag}, target ${target})"
   tag_exists="$(check_tag_state "$tag" "$target")"
 
   mkdir -p "$dir"
@@ -248,6 +266,8 @@ resolve() {
   emit url "$(jq -r '.html_url // ""' <<<"$data")"
   emit target-commitish "$target"
   emit prerelease "$(jq -r '.prerelease' <<<"$data")"
+  emit draft "$(jq -r '.draft' <<<"$data")"
+  emit released-at "$(released_at "$data")"
   emit tag-exists "$tag_exists"
   emit asset-dir "$dir"
   emit manifest "$manifest"
@@ -325,7 +345,7 @@ replace_assets() {
 }
 
 publish() {
-  local tag="$1" data id target latest url
+  local tag="$1" data id target latest url published
   data="$(resolve_draft "$tag")"
   id="$(jq -r '.id' <<<"$data")"
   target="$(jq -r '.target_commitish' <<<"$data")"
@@ -333,13 +353,15 @@ publish() {
   latest="$(make_latest "$data")"
   replace_assets "$data"
   # draft is a boolean (-F), make_latest a string enum (-f). The tag is born here.
-  url="$(gh api --method PATCH "repos/${REPO}/releases/${id}" -F draft=false -f "make_latest=${latest}" | jq -r '.html_url // ""')" \
+  published="$(gh api --method PATCH "repos/${REPO}/releases/${id}" -F draft=false -f "make_latest=${latest}")" \
     || die "could not publish release ${id}"
+  url="$(jq -r '.html_url // ""' <<<"$published")"
   echo "Published release ${tag} (make_latest=${latest})"
   emit id "$id"
   emit tag "$tag"
   emit url "$url"
   emit make-latest "$latest"
+  emit released-at "$(released_at "$published")"
 }
 
 main() {
@@ -348,6 +370,7 @@ main() {
   [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "VERSION '${VERSION}' is not a release version"
   [[ "$TAG_PREFIX" =~ ^[A-Za-z0-9._/-]*$ ]] || die "tag-prefix '${TAG_PREFIX}' has unexpected characters"
   [[ -z "$RELEASE_ID" || "$RELEASE_ID" =~ ^[0-9]+$ ]] || die "release-id '${RELEASE_ID}' is not numeric"
+  [[ "$ALLOW_PUBLISHED" == true || "$ALLOW_PUBLISHED" == false ]] || die "allow-published must be true or false (got: '${ALLOW_PUBLISHED}')"
   [[ -z "$EXPECTED_COMMIT" || "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "expected-commit '${EXPECTED_COMMIT}' is not a full commit sha"
   tag="${TAG_PREFIX}${VERSION}"
   case "$MODE" in

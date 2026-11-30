@@ -177,7 +177,20 @@ release manager knows, where ids carry no `wire-` prefix.
   the source commit byte for byte, requires the commit to be on `dev` or a
   `release/X.Y` branch, and publishes the draft: the tag is born there, after
   the approval of a release manager.
-- No manifest and no declaration to the release managers: there is nothing to
-  deploy. No `release/X.Y` line either, until a release has to be maintained.
+- Once the release is published, the publication declares it with
+  [notify-rm](../notify-rm/README.md): the release declaration and the release
+  note of the source commit, the release URL and its date, the source commit
+  and branch of the release (not those of the run), and the job's OIDC token
+  for the audiences `wire-release-manager-staging` and `-prod`. The URLs are
+  the **repository** secrets `RM_STAGING_URL` and `RM_PROD_URL` (the
+  repository is public): prepare-release passes them to the publication from a
+  job without an environment, where an environment secret is empty. The
+  publication stops before the tag when `RM_STAGING_URL` is not set, and warns
+  when `RM_PROD_URL` is not set (prod is then skipped). The declaration is
+  `required`: a refusal fails the run. The release is already published then,
+  so rerun the failed job (or dispatch publish-release with the version): the
+  release is resolved with `allow-published`, the publication is skipped and
+  the release is declared again. No manifest: there is no artifact. No
+  `release/X.Y` line either, until a release has to be maintained.
 
 The release procedure itself is in [CONTRIBUTING.md](../CONTRIBUTING.md#release).

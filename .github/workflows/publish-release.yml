@@ -22,6 +22,13 @@ on:
         description: Numeric id of the draft release; empty finds it by tag.
         type: string
         default: ""
+    secrets:
+      RM_STAGING_URL:
+        description: Staging release manager URL; empty skips its declaration.
+        required: false
+      RM_PROD_URL:
+        description: Prod release manager URL; empty skips its declaration.
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -45,6 +52,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write # publish the draft release
+      id-token: write # the OIDC token notify-rm declares the release with
     steps:
       # The actions of this commit, before anything else runs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +67,21 @@ jobs:
           version: ${{ inputs.version }}
           release-id: ${{ inputs.release_id }}
 
+      # Before anything is published. notify-rm skips an unset URL with a warning, it does
+      # not refuse it: a missing secret would leave a published release undeclared. The
+      # secrets are repository secrets: passed by prepare-release from a job without an
+      # environment, an environment secret would arrive empty.
+      - name: Require the release manager URLs
+        env:
+          STAGING: ${{ secrets.RM_STAGING_URL }}
+          PROD: ${{ secrets.RM_PROD_URL }}
+        run: |
+          set -euo pipefail
+          [[ -n "$STAGING" ]] || { echo "::error::the repository secret RM_STAGING_URL is not set: the release could not be declared, nothing is published"; exit 1; }
+          [[ -n "$PROD" ]] || echo "::warning::the repository secret RM_PROD_URL is not set: the release will not be declared to the prod release manager"
+
+      # A release published by an earlier run is accepted: the rerun of a failed
+      # declaration finds it, skips the publication and declares it.
       - name: Resolve the draft release and download its assets
         id: draft
         uses: ./draft-release
@@ -66,6 +89,7 @@ jobs:
           mode: resolve
           version: ${{ inputs.version }}
           release-id: ${{ inputs.release_id }}
+          allow-published: "true"
           download: all
           asset-dir: ${{ runner.temp }}/candidate
 
@@ -125,9 +149,20 @@ jobs:
             echo "$f matches the source commit"
           done
 
+      # The note the release managers show: the asset, just checked against the source commit.
+      - name: Release note for the release managers
+        id: note
+        env:
+          NOTE: ${{ steps.draft.outputs.asset-dir }}/release-note.md
+        run: |
+          set -euo pipefail
+          delimiter="rm_$(openssl rand -hex 16)"
+          printf 'description<<%s\n%s\n%s\n' "$delimiter" "$(cat "$NOTE")" "$delimiter" >> "$GITHUB_OUTPUT"
+
       # The last write: the tag is born here, on the source commit.
       - name: Publish the draft release
         id: publish
+        if: steps.draft.outputs.draft == 'true'
         uses: ./draft-release
         with:
           mode: publish
@@ -137,12 +172,35 @@ jobs:
           source-ref: ${{ steps.source.outputs.source-ref }}
           latest-branches: ^dev$
 
+      # Only now: a release that is not published is never declared. Public repository:
+      # the release manager URLs are secrets. The job OIDC token is the credential. The
+      # commit and branch are the release's own: the run may be on a later dev commit.
+      - name: Declare the release to the release manager
+        uses: ./notify-rm
+        with:
+          rm-staging-url: ${{ secrets.RM_STAGING_URL }}
+          rm-staging-audience: wire-release-manager-staging
+          rm-prod-url: ${{ secrets.RM_PROD_URL }}
+          rm-prod-audience: wire-release-manager-prod
+          component: rm-actions
+          version: ${{ inputs.version }}
+          kind: ${{ steps.inputs.outputs.release-type == 'ga' && 'ga' || 'prerelease' }}
+          release-url: ${{ steps.publish.outputs.url || steps.draft.outputs.url }}
+          released-at: ${{ steps.publish.outputs.released-at || steps.draft.outputs.released-at }}
+          release-note-title: v${{ inputs.version }}
+          release-note-description: ${{ steps.note.outputs.description }}
+          release-declaration-file: ${{ runner.temp }}/source/release-declaration.json
+          meta: |
+            commit=${{ steps.draft.outputs.target-commitish }}
+            branch=${{ steps.source.outputs.source-ref }}
+          required: "true"
+
       - name: Summary
         env:
           TAG: v${{ inputs.version }}
-          URL: ${{ steps.publish.outputs.url }}
+          URL: ${{ steps.publish.outputs.url || steps.draft.outputs.url }}
           SHA: ${{ steps.draft.outputs.target-commitish }}
-          LATEST: ${{ steps.publish.outputs.make-latest }}
+          LATEST: ${{ steps.publish.outputs.make-latest || 'unchanged, published by an earlier run' }}
         run: |
           set -euo pipefail
           {

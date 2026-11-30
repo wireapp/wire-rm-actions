@@ -58,9 +58,13 @@ commit and its GitHub Release.
    the line consumers pin.
 3. A release manager reviews the draft and approves the `release-publication`
    environment on that run. The publication checks the draft against its
-   source commit and publishes it, which creates the tag `vX.Y.Z`.
+   source commit, publishes it, which creates the tag `vX.Y.Z`, then declares
+   the release to the staging and prod release managers (repository secrets
+   `RM_STAGING_URL` and `RM_PROD_URL`; the staging one is required).
 4. If the run is gone, dispatch `Publish release` with the version: the draft
-   is found by tag.
+   is found by tag. A release already published is found too: the publication
+   is skipped and the declaration is sent again, which is how a failed
+   declaration is replayed.
 5. A candidate that went stale, or was rejected: delete its draft release,
    then prepare again. A draft counts as an existing release.
 

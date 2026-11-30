@@ -1,9 +1,9 @@
 # wire-rm-actions 0.2.0
 
 The second release of the shared actions, from the first weeks of use by the
-components. Nothing changes in the inputs of the actions: a workflow pinned at
-0.1.0 keeps working when it moves to 0.2.0, and gets clearer messages and a
-few fixes.
+components. No existing input changes and the new ones are optional: a
+workflow pinned at 0.1.0 keeps working when it moves to 0.2.0, and gets
+clearer messages and a few fixes.
 
 ## What changes
 
@@ -27,6 +27,12 @@ few fixes.
   until then, and release mode gives `X.Y.Z` or `X.Y.Z-<channel>.1`. When a GA
   and a pre-release of a later version sit on the same commit, a dev build now
   starts from the pre-release, as release mode does.
+- **draft-release** `resolve` accepts a release already published with
+  `allow-published: true`, for a step after the publication that is run again,
+  and tells `draft` (`true` or `false`) and `released-at` (the publication
+  date, also an output of `publish`). `publish` stays strict.
+- This repository declares its own releases to the release managers, as
+  component `rm-actions`, once the release is published.
 - This repository releases itself the way it asks components to: the three
   publication files, a prepare-release and a publish-release workflow, and
   [docs/releasing.md](https://github.com/wireapp/wire-rm-actions/blob/dev/docs/releasing.md) as the written contract.

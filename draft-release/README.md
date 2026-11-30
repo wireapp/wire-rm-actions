@@ -60,6 +60,7 @@ the approval waited); `false` otherwise.
 | `prerelease` | create | `auto` (the version has a `-` suffix), `true` or `false`. |
 | `assets` | create, resolve | create: files to attach, one per line; resolve: more asset names to download. |
 | `release-id`, `expected-commit` | resolve, publish | The draft id (empty: found by tag) and the commit it must target. |
+| `allow-published` | resolve | `"true"` also accepts a release already published (its `release-id`, else the only published release with the tag), for a step after the publication that is rerun, such as its declaration. `publish` stays strict. Default `"false"`. |
 | `asset-dir` | resolve | Default `$RUNNER_TEMP/release-assets`. |
 | `download` | resolve | `none`, `manifest` (default), `manifest-files` (the manifest and every `file` of its `artifacts` and `documents`) or `all`. |
 | `manifest-name` | resolve | Default `release-manifest.json`. |
@@ -75,6 +76,8 @@ the approval waited); `false` otherwise.
 | `id`, `tag`, `url` | all | The release; `url` is the draft URL, the published one after `publish`. |
 | `published-url` | create | The URL once published (404 until then). |
 | `target-commitish`, `prerelease`, `tag-exists` | resolve | The draft's commit, kind, tag state. |
+| `draft` | resolve | `true` for a draft, `false` for a published release (`allow-published`). |
+| `released-at` | resolve, publish | The publication date `YYYY-MM-DD`; empty for a draft. |
 | `asset-dir`, `manifest`, `body-file` | resolve | Where the assets are, the manifest path (empty when not downloaded), the body. |
 | `make-latest` | publish | The value sent. |
 
