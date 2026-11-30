@@ -41,10 +41,14 @@ file="$(basename "$CHART_FILE")"
 [[ $file == "${name}-${version}.tgz" ]] || die "$file should be named ${name}-${version}.tgz"
 expected_sha256="$(sha256_of "$CHART_FILE")"
 
-# helm-s3 found the region of the bucket by itself; the AWS CLI needs it. An
-# empty LocationConstraint means us-east-1.
+# helm-s3 found the region of the bucket by itself; the AWS CLI needs it. The
+# action passes an empty aws-region as AWS_REGION="", which the CLI takes as a
+# region (endpoint https://s3..amazonaws.com): unset it, and ask us-east-1,
+# which answers GetBucketLocation for a bucket of any region. An empty
+# LocationConstraint means us-east-1.
 if [[ -z ${AWS_REGION:-} ]]; then
-  location="$(aws s3api get-bucket-location --bucket "$bucket" --query LocationConstraint --output text)" \
+  unset AWS_REGION AWS_DEFAULT_REGION
+  location="$(aws s3api get-bucket-location --region us-east-1 --bucket "$bucket" --query LocationConstraint --output text)" \
     || die "cannot read the region of the bucket $bucket: set aws-region"
   [[ -z $location || $location == None || $location == null ]] && location=us-east-1
   AWS_REGION="$location"
