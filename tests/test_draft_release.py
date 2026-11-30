@@ -439,6 +439,23 @@ def test_make_latest_auto_needs_the_source_ref(draft, tmp_path):
     assert draft.load()["releases"][0]["draft"] is True
 
 
+def test_publish_failure_gives_the_reason(draft, tmp_path):
+    body = {"message": "Validation Failed", "errors": [{"resource": "Release", "code": "custom", "message": "Cannot create ref due to creations being restricted."}]}
+    draft.state["fail"] = {rf"PATCH repos/{REPO}/releases/101": {"message": "Validation Failed (HTTP 422)", "body": body}}
+    result = _run(draft, tmp_path, MODE="publish", RELEASE_ID="101", SOURCE_REF="dev")
+    assert result.returncode == 1
+    assert "could not publish release 101: Validation Failed; Cannot create ref due to creations being restricted." in result.stderr
+    assert "a tag ruleset can refuse it" in result.stderr
+    assert draft.load()["releases"][0]["draft"] is True
+
+
+def test_publish_failure_without_a_body(draft, tmp_path):
+    draft.state["fail"] = {rf"PATCH repos/{REPO}/releases/101": "HTTP 502"}
+    result = _run(draft, tmp_path, MODE="publish", RELEASE_ID="101", SOURCE_REF="dev")
+    assert result.returncode == 1
+    assert "could not publish release 101 (publishing creates the tag v1.41.4" in result.stderr
+
+
 def test_publish_refuses_a_published_release(draft, tmp_path):
     draft.state["releases"][0]["draft"] = False
     result = _run(draft, tmp_path, MODE="publish", RELEASE_ID="101", MAKE_LATEST="false")

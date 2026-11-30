@@ -127,6 +127,14 @@ resolve_draft() {
   printf '%s\n' "$data"
 }
 
+# api_error <response>: the reason in the body GitHub answers an error with, on one line (gh
+# prints only "Validation Failed (HTTP 422)" on stderr; the body is on stdout, which the callers
+# capture). Empty when the body says nothing usable.
+api_error() {
+  jq -r '[.message // empty, (.errors // [] | .[] | (.message // .code // empty))] | join("; ")' <<<"$1" 2>/dev/null \
+    | tr -d '[:cntrl:]' | cut -c1-300 || true
+}
+
 # The publication date of a release (YYYY-MM-DD), empty for a draft.
 released_at() {
   jq -r 'if .draft == true then "" else ((.published_at // "") | split("T")[0] // "") end' <<<"$1"
@@ -347,7 +355,7 @@ replace_assets() {
 }
 
 publish() {
-  local tag="$1" data id target latest url published
+  local tag="$1" data id target latest url published detail
   data="$(resolve_draft "$tag")"
   id="$(jq -r '.id' <<<"$data")"
   target="$(jq -r '.target_commitish' <<<"$data")"
@@ -355,8 +363,10 @@ publish() {
   latest="$(make_latest "$data")"
   replace_assets "$data"
   # draft is a boolean (-F), make_latest a string enum (-f). The tag is born here.
-  published="$(gh api --method PATCH "repos/${REPO}/releases/${id}" -F draft=false -f "make_latest=${latest}")" \
-    || die "could not publish release ${id}"
+  if ! published="$(gh api --method PATCH "repos/${REPO}/releases/${id}" -F draft=false -f "make_latest=${latest}")"; then
+    detail="$(api_error "$published")"
+    die "could not publish release ${id}${detail:+: ${detail}} (publishing creates the tag ${tag}: a tag ruleset can refuse it)"
+  fi
   url="$(jq -r '.html_url // ""' <<<"$published")"
   echo "Published release ${tag} (make_latest=${latest})"
   emit id "$id"
