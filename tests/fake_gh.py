@@ -68,6 +68,9 @@ def api(args: list[str]) -> None:
     state = load()
     for key, message in state.get("fail", {}).items():
         if re.fullmatch(key, f"{method} {path}"):
+            if isinstance(message, dict):  # {"message": stderr, "body": the JSON answer, on stdout}
+                sys.stdout.write(json.dumps(message["body"]) + "\n")
+                message = message["message"]
             fail(message)
     route = re.sub(r"^https://uploads\.github\.com/", "", path).lstrip("/")
     route, _, query = route.partition("?")
