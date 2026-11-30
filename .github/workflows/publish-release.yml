@@ -99,7 +99,7 @@ jobs:
         id: documents
         uses: ./release-documents
         with:
-          component: wire-rm-actions
+          component: rm-actions
           version: ${{ inputs.version }}
           release-type: ${{ steps.inputs.outputs.release-type }}
           out-dir: ${{ runner.temp }}/source

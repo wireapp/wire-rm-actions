@@ -156,7 +156,9 @@ recovery path:
 
 wire-rm-actions is its own first component, with no artifact: a release is a
 commit of `dev`, tagged, with a GitHub Release whose body carries the
-release note, the changelog and the line consumers pin.
+release note, the changelog and the line consumers pin. Its component id, in
+`publication/declaration.json` and the workflows, is `rm-actions`: the id the
+release manager knows, where ids carry no `wire-` prefix.
 
 - [`publication/`](../publication/) holds the three files. The compatibility
   file is four empty lists: the actions run on GitHub-hosted runners and
