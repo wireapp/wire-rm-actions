@@ -9,4 +9,4 @@ config-variables:
 paths:
   .github/workflows/publish-release.yml:
     ignore:
-      - 'property "release_app_(id|private_key)" is not defined in object type'
+      - 'property "release_app_(client_id|private_key)" is not defined in object type'

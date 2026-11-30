@@ -147,7 +147,7 @@ recovery path:
 - The release App, installed on this repository only with *Contents: Read and
   write*: the publication mints its token (`actions/create-github-app-token`)
   because `GITHUB_TOKEN` cannot bypass the creation ruleset. Its client id and
-  private key are the secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`
+  private key are the secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`
   of the environment `release-publication`, readable by no other job.
 - Variables `RM_STAGING_URL` and `RM_PROD_URL` (a public repository reads
   them as secrets instead). Audiences `wire-release-manager-staging` and
