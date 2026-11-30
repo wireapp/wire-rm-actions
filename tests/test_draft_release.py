@@ -234,7 +234,7 @@ def _published(draft, tmp_path):
 @pytest.mark.parametrize("env", [{"RELEASE_ID": "101"}, {}])
 def test_resolve_a_published_release(draft, tmp_path, env):
     _published(draft, tmp_path)
-    result = _run(draft, tmp_path, MODE="resolve", EXPECTED_COMMIT=SHA, DOWNLOAD="all", **env)
+    result = _run(draft, tmp_path, MODE="resolve", IF_PUBLISHED="resume", EXPECTED_COMMIT=SHA, DOWNLOAD="all", **env)
     assert result.returncode == 0, result.stderr
     out = outputs(result)
     assert out["id"] == "101"
@@ -248,18 +248,18 @@ def test_resolve_a_published_release(draft, tmp_path, env):
 def test_resolve_a_published_release_without_a_date(draft, tmp_path):
     _published(draft, tmp_path)
     del draft.state["releases"][0]["published_at"]
-    out = outputs(_run(draft, tmp_path, MODE="resolve"))
+    out = outputs(_run(draft, tmp_path, MODE="resolve", IF_PUBLISHED="resume"))
     assert out["draft"] == "false"
     assert out["released-at"] == ""
 
 
 def test_resolve_a_published_release_still_checks_the_tag_and_the_commit(draft, tmp_path):
     _published(draft, tmp_path)
-    result = _run(draft, tmp_path, MODE="resolve", RELEASE_ID="101", EXPECTED_COMMIT=OTHER)
+    result = _run(draft, tmp_path, MODE="resolve", IF_PUBLISHED="resume", RELEASE_ID="101", EXPECTED_COMMIT=OTHER)
     assert result.returncode == 1
     assert f"expected '{OTHER}'" in result.stderr
     draft.state["releases"][0]["tag_name"] = "v9.9.9"
-    result = _run(draft, tmp_path, MODE="resolve", RELEASE_ID="101")
+    result = _run(draft, tmp_path, MODE="resolve", IF_PUBLISHED="resume", RELEASE_ID="101")
     assert result.returncode == 1
     assert "expected 'v1.41.4'" in result.stderr
 

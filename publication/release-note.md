@@ -47,10 +47,9 @@ clearer messages and a few fixes.
   until then, and release mode gives `X.Y.Z` or `X.Y.Z-<channel>.1`. When a GA
   and a pre-release of a later version sit on the same commit, a dev build now
   starts from the pre-release, as release mode does.
-- **draft-release** `resolve` accepts a release already published with
-  `allow-published: true`, for a step after the publication that is run again,
-  and tells `draft` (`true` or `false`) and `released-at` (the publication
-  date, also an output of `publish`). `publish` stays strict.
+- **draft-release** tells `draft` (`true` or `false`) and `released-at` (the
+  publication date, also an output of `publish`), so a step after the
+  publication that is run again can declare the release with its date.
 - This repository declares its own releases to the release managers, as
   component `rm-actions`, once the release is published.
 - This repository releases itself the way it asks components to: the three

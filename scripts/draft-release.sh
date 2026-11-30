@@ -10,8 +10,8 @@
 #   resolve  find the draft (RELEASE_ID, else the only draft with the tag), check it is a
 #            draft with the expected tag and target, check the tag state, and download its
 #            assets into ASSET_DIR (DOWNLOAD); the sha256 checks are release-manifest verify.
-#            IF_PUBLISHED=resume (default) also accepts the release once published (a step
-#            after the publication, such as its declaration, rerun);
+#            IF_PUBLISHED=resume also accepts the release once published (a step after the
+#            publication, such as its declaration, rerun);
 #   publish  the same checks, replace REPLACE_ASSETS on the draft, decide make_latest and
 #            publish the draft (draft=false), which creates the tag on its target commit.
 #
