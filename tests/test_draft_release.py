@@ -499,6 +499,7 @@ def test_publish_resumes_without_writing(published, tmp_path):
     assert out["already-published"] == "true"
     assert out["make-latest"] == "unchanged"
     assert out["url"] == f"https://github.com/{REPO}/releases/tag/v1.41.4"
+    assert out["released-at"] == "2026-11-30"
     calls = published.calls()[before:]
     assert not any(c[:3] in (["api", "--method", "PATCH"], ["api", "--method", "POST"], ["api", "--method", "DELETE"]) for c in calls)
     asset = next(a for a in published.load()["assets"]["101"] if a["name"] == "release-manifest.json")

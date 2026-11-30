@@ -33,7 +33,8 @@ The release manager takes a record identical to the one it holds as a no-op,
 and refuses with `409` a different record for a version locked in a published
 bundle. So the repair declares the release exactly as published: the manifest
 comes from the release asset, with the `publication` block of the first run,
-and the chart digest is read back from the registry, not pushed again.
+the date is the publication date of the GitHub Release, and the chart digest
+is read back from the registry, not pushed again.
 
 ## One publication at a time
 

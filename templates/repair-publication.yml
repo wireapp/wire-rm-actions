@@ -154,6 +154,7 @@ jobs:
           repository: ${{ steps.chart.outputs.repository }}
           digest: ${{ steps.chart.outputs.digest }}
           release-url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${{ steps.manifest.outputs.version }}
+          released-at: ${{ steps.release.outputs.released-at }}
           release-note-title: v${{ steps.manifest.outputs.version }}
           release-note-description: ${{ steps.note.outputs.description }}
           release-declaration-file: ${{ steps.note.outputs.declaration_file }}
