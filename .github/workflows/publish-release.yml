@@ -29,6 +29,12 @@ on:
       RM_PROD_URL:
         description: Prod release manager URL; empty skips its declaration.
         required: false
+      RELEASE_APP_CLIENT_ID:
+        description: Client id of the release App; the environment release-publication holds it.
+        required: false
+      RELEASE_APP_PRIVATE_KEY:
+        description: Private key of the release App; the environment release-publication holds it.
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -79,6 +85,17 @@ jobs:
           set -euo pipefail
           [[ -n "$STAGING" ]] || { echo "::error::the repository secret RM_STAGING_URL is not set: the release could not be declared, nothing is published"; exit 1; }
           [[ -n "$PROD" ]] || echo "::warning::the repository secret RM_PROD_URL is not set: the release will not be declared to the prod release manager"
+
+      # The caller names the two App secrets, which it does not hold: in this job, which sets
+      # the environment, the environment values replace them. Left unnamed they arrive empty.
+      - name: Require the release App credentials
+        env:
+          CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CLIENT_ID" ]] || { echo "::error::the secret RELEASE_APP_CLIENT_ID of the environment release-publication is empty: nothing is published"; exit 1; }
+          [[ -n "$PRIVATE_KEY" ]] || { echo "::error::the secret RELEASE_APP_PRIVATE_KEY of the environment release-publication is empty: nothing is published"; exit 1; }
 
       # A release published by an earlier run is accepted: the rerun of a failed
       # declaration finds it, skips the publication and declares it.
