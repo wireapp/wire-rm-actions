@@ -2,7 +2,7 @@
   "schemaVersion": "wire.component-release/v1alpha2",
   "component": "rm-actions",
   "version": "0.2.0",
-  "summary": "Clearer release manager refusals, dev images that expire, safer chart publication, chart-only manifests. No breaking change: repin the actions.",
+  "summary": "Clearer release manager refusals, dev images that expire, safer chart publication, chart-only manifests, and a repair of a publication that failed after the tag: wire-builds-bump, repair-publication template. No breaking change: repin the actions.",
   "upgrade_from": ">=0.1.0",
   "changes": [
     {
@@ -55,8 +55,56 @@
       ]
     },
     {
+      "kind": "changed",
+      "description": "release-manifest complete keeps the first publication block when the manifest is completed again with the same digests.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/6"
+      ]
+    },
+    {
+      "kind": "changed",
+      "description": "publish-chart pulls the chart back after a chart-file push and checks its sha256 and digest.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/6"
+      ]
+    },
+    {
       "kind": "added",
-      "description": "draft-release resolve accepts a release already published with allow-published: true, and outputs draft and released-at (released-at also from publish).",
+      "description": "draft-release accepts a release already published with if-published: resume (same tag, commit, manifest and documents, nothing changed); the default stays fail.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/6"
+      ]
+    },
+    {
+      "kind": "added",
+      "description": "wire-builds-bump points the wire-builds entries of a component (one chart or several) at a version in one commit: no-op when there, retried on a concurrent commit, refused below the current version unless allow-downgrade.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/6"
+      ]
+    },
+    {
+      "kind": "changed",
+      "description": "notify-rm names a version locked in the release manager (HTTP 409) and says that the same record again is accepted.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/6"
+      ]
+    },
+    {
+      "kind": "added",
+      "description": "templates/repair-publication.yml replays the steps after the tag of a published release from its assets.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/6"
+      ]
+    },
+    {
+      "kind": "added",
+      "description": "draft-release outputs draft and released-at (the publication date; from resolve and from publish).",
       "breaking": false,
       "links": [
         "https://github.com/wireapp/wire-rm-actions/pull/20"

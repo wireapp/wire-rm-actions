@@ -198,7 +198,7 @@ release manager knows, where ids carry no `wire-` prefix.
   when `RM_PROD_URL` is not set (prod is then skipped). The declaration is
   `required`: a refusal fails the run. The release is already published then,
   so rerun the failed job (or dispatch publish-release with the version): the
-  release is resolved with `allow-published`, the publication is skipped and
+  release is resolved and published with `if-published: resume`: nothing is changed and
   the release is declared again. No manifest: there is no artifact. No
   `release/X.Y` line either, until a release has to be maintained.
 

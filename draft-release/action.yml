@@ -3,7 +3,9 @@ description: >-
   The draft GitHub Release of a release candidate (ADR-0021 sections 3 and 4).
   create opens the draft with its body and assets; resolve finds and checks
   the draft and downloads its assets; publish replaces assets, decides
-  make_latest and publishes the draft, which creates the tag.
+  make_latest and publishes the draft, which creates the tag. A published
+  release fails the step, unless if-published is resume: then it is checked,
+  not changed, and the steps after the tag can run again.
 inputs:
   mode:
     description: create, resolve or publish.
@@ -35,6 +37,9 @@ inputs:
   expected-commit:
     description: "resolve, publish: the commit the draft must target (optional)."
     default: ""
+  if-published:
+    description: "resolve, publish: fail on a release already published, or resume (the published release is checked and accepted, publish changes nothing)."
+    default: fail
   asset-dir:
     description: "resolve: where the assets are downloaded, default $RUNNER_TEMP/release-assets."
     default: ""
@@ -44,9 +49,6 @@ inputs:
   manifest-name:
     description: "resolve: asset name of the release manifest."
     default: release-manifest.json
-  allow-published:
-    description: "resolve: true also accepts a release already published (a step after the publication rerun): its release-id, else the only published release with the tag. publish stays strict."
-    default: "false"
   replace-assets:
     description: "publish: files replacing assets of the draft before publication, one per line, <path> or <name>=<path>."
     default: ""
@@ -85,7 +87,7 @@ outputs:
     description: "resolve: true for a pre-release."
     value: ${{ steps.release.outputs.prerelease }}
   draft:
-    description: "resolve: true for a draft, false for a release already published (allow-published)."
+    description: "resolve: true for a draft, false for a release already published (if-published)."
     value: ${{ steps.release.outputs.draft }}
   released-at:
     description: "resolve, publish: the publication date YYYY-MM-DD; empty for a draft."
@@ -93,6 +95,9 @@ outputs:
   tag-exists:
     description: "resolve: true when the tag already exists at the target commit."
     value: ${{ steps.release.outputs.tag-exists }}
+  already-published:
+    description: "resolve, publish: true when the release was published by an earlier run."
+    value: ${{ steps.release.outputs.already-published }}
   asset-dir:
     description: "resolve: where the assets were downloaded."
     value: ${{ steps.release.outputs.asset-dir }}
@@ -103,7 +108,7 @@ outputs:
     description: "resolve: file holding the body of the draft."
     value: ${{ steps.release.outputs.body-file }}
   make-latest:
-    description: "publish: the make_latest value sent."
+    description: "publish: the make_latest value sent, unchanged on a release published earlier."
     value: ${{ steps.release.outputs.make-latest }}
 runs:
   using: composite
@@ -123,10 +128,10 @@ runs:
         ASSETS: ${{ inputs.assets }}
         RELEASE_ID: ${{ inputs.release-id }}
         EXPECTED_COMMIT: ${{ inputs.expected-commit }}
+        IF_PUBLISHED: ${{ inputs.if-published }}
         ASSET_DIR: ${{ inputs.asset-dir }}
         DOWNLOAD: ${{ inputs.download }}
         MANIFEST_NAME: ${{ inputs.manifest-name }}
-        ALLOW_PUBLISHED: ${{ inputs.allow-published }}
         REPLACE_ASSETS: ${{ inputs.replace-assets }}
         MAKE_LATEST: ${{ inputs.make-latest }}
         SOURCE_REF: ${{ inputs.source-ref }}

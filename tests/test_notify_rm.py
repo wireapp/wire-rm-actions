@@ -203,6 +203,29 @@ def test_an_ingest_token_of_another_component_is_a_refused_declaration(rms):
     assert "my-component is not among the components it may declare" in warning
 
 
+def test_a_locked_version_is_a_conflict(rms):
+    staging, prod = rms
+    staging.status = 409
+    staging.body = b'{"message": "version 4.24.3-20261005135125.gabcdef0 is locked: released_at differs"}'
+    result = _run(RM_STAGING_URL=staging.url, RM_STAGING_TOKEN="t", RM_PROD_URL=prod.url, RM_PROD_TOKEN="t")
+    assert result.returncode == 0, result.stderr
+    (warning,) = _annotations(result)
+    assert warning.startswith("::warning title=rm-staging version locked (HTTP 409)::")
+    assert "my-component 4.24.3-20261005135125.gabcdef0 is declared there and locked, and this record differs" in warning
+    assert "(version 4.24.3-20261005135125.gabcdef0 is locked: released_at differs)" in warning
+    assert "the same record again is accepted" in warning
+    assert warning.endswith("; my-component 4.24.3-20261005135125.gabcdef0 is not declared there")
+    assert len(prod.calls) == 1
+
+
+def test_a_locked_version_fails_when_required(rms):
+    staging, _ = rms
+    staging.status = 409
+    result = _run(RM_STAGING_URL=staging.url, RM_STAGING_TOKEN="t", REQUIRED="true")
+    assert result.returncode == 1
+    assert "declaration failed on: staging" in result.stderr
+
+
 def test_a_refused_credential_fails_when_required(rms):
     staging, _ = rms
     staging.status = 403

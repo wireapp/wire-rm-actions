@@ -15,7 +15,8 @@
 [ci-gate](../ci-gate/README.md) ·
 [draft-release](../draft-release/README.md) ·
 [publish-chart-s3](../publish-chart-s3/README.md) ·
-[publish-extra-chart](../publish-extra-chart/README.md)
+[publish-extra-chart](../publish-extra-chart/README.md) ·
+[wire-builds-bump](../wire-builds-bump/README.md)
 
 # notify-rm
 
@@ -166,6 +167,13 @@ that repository is bound to.
   release manager refused the record (prod: a declaration outside the release
   environment, a dev build outside a trunk or release branch). Add the
   component to the binding, or read the quoted reason.
+- **`409`**: the version is declared already and locked (it is part of a
+  published bundle), and this record differs from the one declared first. The
+  same record again is accepted as a no-op, so a replay (a rerun, the
+  [repair-publication template](../templates/README.md)) sends the manifest of
+  the release as published, whose `publication` block
+  [release-manifest](../release-manifest/README.md) `complete` keeps from the
+  first run; a record that really changed is a new version.
 - Either way the build stays green unless `required: "true"`, so read the
   warnings of a first run in a new repository. The job summary repeats the
   outcome with the fix.

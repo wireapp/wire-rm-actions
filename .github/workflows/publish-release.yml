@@ -106,7 +106,7 @@ jobs:
           mode: resolve
           version: ${{ inputs.version }}
           release-id: ${{ inputs.release_id }}
-          allow-published: "true"
+          if-published: resume
           download: all
           asset-dir: ${{ runner.temp }}/candidate
 
@@ -180,7 +180,8 @@ jobs:
       # cannot bypass it: the release App can, and only this job, past the reviewers'
       # approval, reads its credentials (environment secrets). The token is limited to
       # this repository and to contents: write, goes to the publication alone, and is
-      # revoked when the job ends. Nothing to mint when a rerun finds the release published.
+      # revoked when the job ends. Nothing to mint when a rerun finds the release published:
+      # the publication then writes nothing and reads the release with the job token.
       - name: Create the release App token
         id: app-token
         if: steps.draft.outputs.draft == 'true'
@@ -195,16 +196,16 @@ jobs:
       # The last write: the tag is born here, on the source commit.
       - name: Publish the draft release
         id: publish
-        if: steps.draft.outputs.draft == 'true'
         uses: ./draft-release
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          token: ${{ steps.app-token.outputs.token || github.token }}
           mode: publish
           version: ${{ inputs.version }}
           release-id: ${{ steps.draft.outputs.id }}
           expected-commit: ${{ steps.draft.outputs.target-commitish }}
           source-ref: ${{ steps.source.outputs.source-ref }}
           latest-branches: ^dev$
+          if-published: resume
 
       # Only now: a release that is not published is never declared. Public repository:
       # the release manager URLs are secrets. The job OIDC token is the credential. The
@@ -234,7 +235,7 @@ jobs:
           TAG: v${{ inputs.version }}
           URL: ${{ steps.publish.outputs.url || steps.draft.outputs.url }}
           SHA: ${{ steps.draft.outputs.target-commitish }}
-          LATEST: ${{ steps.publish.outputs.make-latest || 'unchanged, published by an earlier run' }}
+          LATEST: ${{ steps.publish.outputs.make-latest }}
         run: |
           set -euo pipefail
           {
