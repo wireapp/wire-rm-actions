@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PUBLICATION = ROOT / "publication"
 WORKFLOWS = [ROOT / ".github/workflows/prepare-release.yml", ROOT / ".github/workflows/publish-release.yml"]
-COMPONENT = "wire-rm-actions"
+COMPONENT = "rm-actions"
 
 
 def _clean_env(*names: str) -> dict[str, str]:
