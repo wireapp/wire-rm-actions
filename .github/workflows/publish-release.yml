@@ -136,6 +136,16 @@ jobs:
             echo "$f matches the source commit"
           done
 
+      # The note the release managers show: the asset, just checked against the source commit.
+      - name: Release note for the release managers
+        id: note
+        env:
+          NOTE: ${{ steps.draft.outputs.asset-dir }}/release-note.md
+        run: |
+          set -euo pipefail
+          delimiter="rm_$(openssl rand -hex 16)"
+          printf 'description<<%s\n%s\n%s\n' "$delimiter" "$(cat "$NOTE")" "$delimiter" >> "$GITHUB_OUTPUT"
+
       # The last write: the tag is born here, on the source commit.
       - name: Publish the draft release
         id: publish
@@ -150,7 +160,8 @@ jobs:
           latest-branches: ^dev$
 
       # Only now: a release that is not published is never declared. Public repository:
-      # the release manager URLs are secrets. The job OIDC token is the credential.
+      # the release manager URLs are secrets. The job OIDC token is the credential. The
+      # commit and branch are the release's own: the run may be on a later dev commit.
       - name: Declare the release to the release manager
         uses: ./notify-rm
         with:
@@ -163,7 +174,12 @@ jobs:
           kind: ${{ steps.inputs.outputs.release-type == 'ga' && 'ga' || 'prerelease' }}
           release-url: ${{ steps.publish.outputs.url || steps.draft.outputs.url }}
           released-at: ${{ steps.publish.outputs.released-at || steps.draft.outputs.released-at }}
+          release-note-title: v${{ inputs.version }}
+          release-note-description: ${{ steps.note.outputs.description }}
           release-declaration-file: ${{ runner.temp }}/source/release-declaration.json
+          meta: |
+            commit=${{ steps.draft.outputs.target-commitish }}
+            branch=${{ steps.source.outputs.source-ref }}
           required: "true"
 
       - name: Summary
