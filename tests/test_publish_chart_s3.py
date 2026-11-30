@@ -15,11 +15,24 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts/publish-chart-s3.sh"
 
 # Records each call, then answers like the AWS CLI would. FAKE_DENY is a key
 # answered with a 403, FAKE_LOCATION the region of the bucket ("None" for
-# us-east-1), FAKE_LOCATION_FAIL=1 a refused get-bucket-location.
+# us-east-1), FAKE_LOCATION_FAIL=1 a refused get-bucket-location. Like the real
+# CLI, an AWS_REGION set but empty is taken as a region (an invalid endpoint),
+# and a call without any region fails.
 FAKE_AWS = r"""#!/usr/bin/env bash
 set -euo pipefail
 echo "aws $* | region=${AWS_REGION:-} default=${AWS_DEFAULT_REGION:-}" >>"$CALL_LOG"
+if [[ " $* " != *" --region "* ]]; then
+  if [[ -n ${AWS_REGION+set} && -z $AWS_REGION ]]; then
+    echo "aws: [ERROR]: Invalid endpoint: https://s3..amazonaws.com" >&2
+    exit 255
+  fi
+  if [[ -z ${AWS_REGION:-} && -z ${AWS_DEFAULT_REGION:-} ]]; then
+    echo "aws: [ERROR]: You must specify a region." >&2
+    exit 255
+  fi
+fi
 if [[ "$1 $2" == "s3api get-bucket-location" ]]; then
+  [[ " $* " == *" --region us-east-1 "* ]] || { echo "fake aws: get-bucket-location without --region us-east-1" >&2; exit 2; }
   [[ ${FAKE_LOCATION_FAIL:-} != 1 ]] || { echo "An error occurred (AccessDenied)" >&2; exit 254; }
   echo "${FAKE_LOCATION:-eu-west-1}"
   exit 0
@@ -115,6 +128,8 @@ def env(tmp_path: Path) -> dict[str, str]:
         "S3_REPOSITORY": "charts-develop",
         "AWS_ACCESS_KEY_ID": "id",
         "AWS_SECRET_ACCESS_KEY": "secret",
+        # What the action passes when aws-region is empty: set, but empty.
+        "AWS_REGION": "",
     }
 
 
@@ -232,11 +247,21 @@ def test_a_package_left_out_of_the_index_is_not_pushed(env):
 def test_the_region_is_read_from_the_bucket(env):
     assert _run(env, FAKE_LOCATION="eu-central-1").returncode == 0
     assert any(
-        call.startswith("aws s3api get-bucket-location --bucket public.wire.com --query LocationConstraint --output text")
+        call.startswith(
+            "aws s3api get-bucket-location --region us-east-1 --bucket public.wire.com --query LocationConstraint --output text"
+        )
         for call in _calls(env)
     )
     copies = [call for call in _calls(env) if call.startswith("aws s3 cp")]
     assert copies and all(call.endswith("region=eu-central-1 default=eu-central-1") for call in copies)
+
+
+def test_an_empty_region_input_is_not_taken_for_a_region(env):
+    result = _run(env, AWS_DEFAULT_REGION="")
+    assert result.returncode == 0, result.stderr
+    assert "Invalid endpoint" not in result.stderr
+    copies = [call for call in _calls(env) if call.startswith("aws s3 cp")]
+    assert copies and all(call.endswith("region=eu-west-1 default=eu-west-1") for call in copies)
 
 
 def test_an_empty_location_is_us_east_1(env):
