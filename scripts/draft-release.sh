@@ -127,7 +127,7 @@ resolve_draft() {
 
 # The publication date of a release (YYYY-MM-DD), empty for a draft.
 released_at() {
-  jq -r 'if .draft == true then "" else ((.published_at // "") | split("T")[0]) end' <<<"$1"
+  jq -r 'if .draft == true then "" else ((.published_at // "") | split("T")[0] // "") end' <<<"$1"
 }
 
 create() {

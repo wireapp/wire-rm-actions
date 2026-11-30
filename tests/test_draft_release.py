@@ -239,6 +239,14 @@ def test_resolve_a_published_release(draft, tmp_path, env):
     assert "release-declaration.json" in [p.name for p in Path(out["asset-dir"]).iterdir()]
 
 
+def test_resolve_a_published_release_without_a_date(draft, tmp_path):
+    _published(draft, tmp_path)
+    del draft.state["releases"][0]["published_at"]
+    out = outputs(_run(draft, tmp_path, MODE="resolve", ALLOW_PUBLISHED="true"))
+    assert out["draft"] == "false"
+    assert out["released-at"] == ""
+
+
 @pytest.mark.parametrize(
     "env, message",
     [
