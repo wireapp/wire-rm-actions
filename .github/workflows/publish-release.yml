@@ -67,6 +67,19 @@ jobs:
           version: ${{ inputs.version }}
           release-id: ${{ inputs.release_id }}
 
+      # Before anything is published. notify-rm skips an unset URL with a warning, it does
+      # not refuse it: a missing secret would leave a published release undeclared. The
+      # secrets are repository secrets: passed by prepare-release from a job without an
+      # environment, an environment secret would arrive empty.
+      - name: Require the release manager URLs
+        env:
+          STAGING: ${{ secrets.RM_STAGING_URL }}
+          PROD: ${{ secrets.RM_PROD_URL }}
+        run: |
+          set -euo pipefail
+          [[ -n "$STAGING" ]] || { echo "::error::the repository secret RM_STAGING_URL is not set: the release could not be declared, nothing is published"; exit 1; }
+          [[ -n "$PROD" ]] || echo "::warning::the repository secret RM_PROD_URL is not set: the release will not be declared to the prod release manager"
+
       # A release published by an earlier run is accepted: the rerun of a failed
       # declaration finds it, skips the publication and declares it.
       - name: Resolve the draft release and download its assets
