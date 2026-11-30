@@ -22,6 +22,13 @@ on:
         description: Numeric id of the draft release; empty finds it by tag.
         type: string
         default: ""
+    secrets:
+      RM_STAGING_URL:
+        description: Staging release manager URL; empty skips its declaration.
+        required: false
+      RM_PROD_URL:
+        description: Prod release manager URL; empty skips its declaration.
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -45,6 +52,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write # publish the draft release
+      id-token: write # the OIDC token notify-rm declares the release with
     steps:
       # The actions of this commit, before anything else runs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +67,8 @@ jobs:
           version: ${{ inputs.version }}
           release-id: ${{ inputs.release_id }}
 
+      # A release published by an earlier run is accepted: the rerun of a failed
+      # declaration finds it, skips the publication and declares it.
       - name: Resolve the draft release and download its assets
         id: draft
         uses: ./draft-release
@@ -66,6 +76,7 @@ jobs:
           mode: resolve
           version: ${{ inputs.version }}
           release-id: ${{ inputs.release_id }}
+          allow-published: "true"
           download: all
           asset-dir: ${{ runner.temp }}/candidate
 
@@ -128,6 +139,7 @@ jobs:
       # The last write: the tag is born here, on the source commit.
       - name: Publish the draft release
         id: publish
+        if: steps.draft.outputs.draft == 'true'
         uses: ./draft-release
         with:
           mode: publish
@@ -137,12 +149,29 @@ jobs:
           source-ref: ${{ steps.source.outputs.source-ref }}
           latest-branches: ^dev$
 
+      # Only now: a release that is not published is never declared. Public repository:
+      # the release manager URLs are secrets. The job OIDC token is the credential.
+      - name: Declare the release to the release manager
+        uses: ./notify-rm
+        with:
+          rm-staging-url: ${{ secrets.RM_STAGING_URL }}
+          rm-staging-audience: wire-release-manager-staging
+          rm-prod-url: ${{ secrets.RM_PROD_URL }}
+          rm-prod-audience: wire-release-manager-prod
+          component: rm-actions
+          version: ${{ inputs.version }}
+          kind: ${{ steps.inputs.outputs.release-type == 'ga' && 'ga' || 'prerelease' }}
+          release-url: ${{ steps.publish.outputs.url || steps.draft.outputs.url }}
+          released-at: ${{ steps.publish.outputs.released-at || steps.draft.outputs.released-at }}
+          release-declaration-file: ${{ runner.temp }}/source/release-declaration.json
+          required: "true"
+
       - name: Summary
         env:
           TAG: v${{ inputs.version }}
-          URL: ${{ steps.publish.outputs.url }}
+          URL: ${{ steps.publish.outputs.url || steps.draft.outputs.url }}
           SHA: ${{ steps.draft.outputs.target-commitish }}
-          LATEST: ${{ steps.publish.outputs.make-latest }}
+          LATEST: ${{ steps.publish.outputs.make-latest || 'unchanged, published by an earlier run' }}
         run: |
           set -euo pipefail
           {

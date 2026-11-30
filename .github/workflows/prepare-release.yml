@@ -222,7 +222,11 @@ jobs:
     needs: candidate
     permissions:
       contents: write
+      id-token: write # passed to the publication, which declares the release
     uses: ./.github/workflows/publish-release.yml
+    secrets:
+      RM_STAGING_URL: ${{ secrets.RM_STAGING_URL }}
+      RM_PROD_URL: ${{ secrets.RM_PROD_URL }}
     with:
       version: ${{ needs.candidate.outputs.version }}
       release_id: ${{ needs.candidate.outputs.release_id }}
