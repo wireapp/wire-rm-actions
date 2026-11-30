@@ -56,6 +56,22 @@
     },
     {
       "kind": "added",
+      "description": "draft-release resolve accepts a release already published with allow-published: true, and outputs draft and released-at (released-at also from publish).",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/20"
+      ]
+    },
+    {
+      "kind": "added",
+      "description": "The repository declares its own releases to the release managers as component rm-actions once they are published.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/20"
+      ]
+    },
+    {
+      "kind": "added",
       "description": "The repository releases itself with the standard publication files and workflows, documented in docs/releasing.md.",
       "breaking": false,
       "links": []
