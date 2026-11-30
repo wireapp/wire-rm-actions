@@ -101,6 +101,7 @@ def api(args: list[str]) -> None:
                     {"ref": f"refs/tags/{r['tag_name']}", "object": {"type": "commit", "sha": r["target_commitish"]}}
                 )
                 r["html_url"] = f"https://github.com/{repo}/releases/tag/{r['tag_name']}"
+                r["published_at"] = "2026-11-30T09:15:00Z"
             save(state)
         out(r)
     elif (m := re.fullmatch(r"releases/(\d+)/assets", route)) and method == "GET":

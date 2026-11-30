@@ -14,7 +14,7 @@ SHA = "348ddc047bfdc977b554df64accc40495ee57bcb"
 OTHER = "1" * 40
 KEYS = (
     "REPO", "MODE", "VERSION", "TAG_PREFIX", "TARGET", "TITLE", "BODY_FILE", "PRERELEASE", "ASSETS",
-    "RELEASE_ID", "EXPECTED_COMMIT", "ASSET_DIR", "DOWNLOAD", "MANIFEST_NAME", "REPLACE_ASSETS",
+    "RELEASE_ID", "EXPECTED_COMMIT", "ALLOW_PUBLISHED", "ASSET_DIR", "DOWNLOAD", "MANIFEST_NAME", "REPLACE_ASSETS",
     "MAKE_LATEST", "SOURCE_REF", "LATEST_BRANCHES", "CREATE_ATTEMPTS", "CREATE_DELAY", "RUNNER_TEMP",
 )
 MANIFEST = {
@@ -213,6 +213,77 @@ def test_resolve_refuses(draft, tmp_path, change, env, message):
     assert message in result.stderr
 
 
+def test_resolve_a_draft_has_no_release_date(draft, tmp_path):
+    out = outputs(_run(draft, tmp_path, MODE="resolve", ALLOW_PUBLISHED="true"))
+    assert out["draft"] == "true"
+    assert out["released-at"] == ""
+
+
+def _published(draft, tmp_path):
+    """The draft of the fixture, published by the action itself: the state a rerun finds."""
+    assert _run(draft, tmp_path, MODE="publish", RELEASE_ID="101", SOURCE_REF="dev").returncode == 0
+    draft.load()
+
+
+@pytest.mark.parametrize("env", [{"RELEASE_ID": "101"}, {}])
+def test_resolve_a_published_release(draft, tmp_path, env):
+    _published(draft, tmp_path)
+    result = _run(draft, tmp_path, MODE="resolve", ALLOW_PUBLISHED="true", EXPECTED_COMMIT=SHA, DOWNLOAD="all", **env)
+    assert result.returncode == 0, result.stderr
+    out = outputs(result)
+    assert out["id"] == "101"
+    assert out["draft"] == "false"
+    assert out["released-at"] == "2026-11-30"
+    assert out["tag-exists"] == "true"
+    assert out["url"] == f"https://github.com/{REPO}/releases/tag/v1.41.4"
+    assert "release-declaration.json" in [p.name for p in Path(out["asset-dir"]).iterdir()]
+
+
+@pytest.mark.parametrize(
+    "env, message",
+    [
+        ({"RELEASE_ID": "101"}, "is not a draft"),
+        ({}, "expected exactly one draft release for tag v1.41.4, found 0"),
+        ({"ALLOW_PUBLISHED": "yes"}, "allow-published must be true or false"),
+    ],
+)
+def test_resolve_refuses_a_published_release_by_default(draft, tmp_path, env, message):
+    _published(draft, tmp_path)
+    result = _run(draft, tmp_path, MODE="resolve", **env)
+    assert result.returncode == 1
+    assert message in result.stderr
+
+
+def test_resolve_allow_published_needs_exactly_one(draft, tmp_path):
+    _published(draft, tmp_path)
+    draft.state["releases"].append({**draft.state["releases"][0], "id": 102})
+    result = _run(draft, tmp_path, MODE="resolve", ALLOW_PUBLISHED="true")
+    assert result.returncode == 1
+    assert "exactly one draft or published release for tag v1.41.4, found 2" in result.stderr
+    draft.state["releases"] = []
+    result = _run(draft, tmp_path, MODE="resolve", ALLOW_PUBLISHED="true")
+    assert result.returncode == 1
+    assert "found 0" in result.stderr
+
+
+def test_resolve_allow_published_still_checks_the_tag_and_the_commit(draft, tmp_path):
+    _published(draft, tmp_path)
+    result = _run(draft, tmp_path, MODE="resolve", ALLOW_PUBLISHED="true", RELEASE_ID="101", EXPECTED_COMMIT=OTHER)
+    assert result.returncode == 1
+    assert f"expected '{OTHER}'" in result.stderr
+    draft.state["releases"][0]["tag_name"] = "v9.9.9"
+    result = _run(draft, tmp_path, MODE="resolve", ALLOW_PUBLISHED="true", RELEASE_ID="101")
+    assert result.returncode == 1
+    assert "expected 'v1.41.4'" in result.stderr
+
+
+def test_publish_stays_strict_with_allow_published(draft, tmp_path):
+    _published(draft, tmp_path)
+    result = _run(draft, tmp_path, MODE="publish", RELEASE_ID="101", ALLOW_PUBLISHED="true", MAKE_LATEST="false")
+    assert result.returncode == 1
+    assert "is not a draft" in result.stderr
+
+
 def test_resolve_two_drafts(draft, tmp_path):
     draft.state["releases"].append({**draft.state["releases"][0], "id": 102})
     result = _run(draft, tmp_path, MODE="resolve")
@@ -246,6 +317,7 @@ def test_publish(draft, tmp_path):
     out = outputs(result)
     assert out["make-latest"] == "true"
     assert out["url"] == f"https://github.com/{REPO}/releases/tag/v1.41.4"
+    assert out["released-at"] == "2026-11-30"
     state = draft.load()
     release = state["releases"][0]
     assert release["draft"] is False and release["make_latest"] == "true"

@@ -44,6 +44,9 @@ inputs:
   manifest-name:
     description: "resolve: asset name of the release manifest."
     default: release-manifest.json
+  allow-published:
+    description: "resolve: true also accepts a release already published (a step after the publication rerun): its release-id, else the only published release with the tag. publish stays strict."
+    default: "false"
   replace-assets:
     description: "publish: files replacing assets of the draft before publication, one per line, <path> or <name>=<path>."
     default: ""
@@ -81,6 +84,12 @@ outputs:
   prerelease:
     description: "resolve: true for a pre-release."
     value: ${{ steps.release.outputs.prerelease }}
+  draft:
+    description: "resolve: true for a draft, false for a release already published (allow-published)."
+    value: ${{ steps.release.outputs.draft }}
+  released-at:
+    description: "resolve, publish: the publication date YYYY-MM-DD; empty for a draft."
+    value: ${{ steps.release.outputs.released-at }}
   tag-exists:
     description: "resolve: true when the tag already exists at the target commit."
     value: ${{ steps.release.outputs.tag-exists }}
@@ -117,6 +126,7 @@ runs:
         ASSET_DIR: ${{ inputs.asset-dir }}
         DOWNLOAD: ${{ inputs.download }}
         MANIFEST_NAME: ${{ inputs.manifest-name }}
+        ALLOW_PUBLISHED: ${{ inputs.allow-published }}
         REPLACE_ASSETS: ${{ inputs.replace-assets }}
         MAKE_LATEST: ${{ inputs.make-latest }}
         SOURCE_REF: ${{ inputs.source-ref }}
