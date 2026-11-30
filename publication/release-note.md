@@ -36,7 +36,9 @@ fixes and a new action for extra charts.
 - **draft-release** fails on a release already published, as before, and
   accepts it when the workflow says `if-published: resume`: same tag, same
   commit, same manifest and documents, nothing uploaded or patched. The
-  steps after the tag can then run again.
+  steps after the tag can then run again. It also tells `draft` (`true` or
+  `false`) and `released-at` (the publication date, from `resolve` and from
+  `publish`), so a replayed step declares the release with its date.
 - **wire-builds-bump**, a new action, points the wire-builds entries of a
   component at a published version in one commit through the contents API:
   a no-op when already there, read again and applied again when another
@@ -53,9 +55,6 @@ fixes and a new action for extra charts.
   until then, and release mode gives `X.Y.Z` or `X.Y.Z-<channel>.1`. When a GA
   and a pre-release of a later version sit on the same commit, a dev build now
   starts from the pre-release, as release mode does.
-- **draft-release** tells `draft` (`true` or `false`) and `released-at` (the
-  publication date, also an output of `publish`), so a step after the
-  publication that is run again can declare the release with its date.
 - This repository declares its own releases to the release managers, as
   component `rm-actions`, once the release is published.
 - This repository releases itself the way it asks components to: the three

@@ -48,7 +48,8 @@ fail`, the default): a publication run again for a version that is out stops
 there. A workflow made to replay the steps after the tag (declaration, S3
 chart, wire-builds), such as the
 [repair-publication template](../templates/README.md), asks for `if-published:
-resume`. `resolve` then accepts the release an earlier run published, when
+resume`; so does a publication whose steps after the tag can all run twice,
+such as the one of this repository. `resolve` then accepts the release an earlier run published, when
 its tag exists at the commit it targets (and at `expected-commit`), and
 downloads its assets as for a draft. `publish` writes nothing: each
 `replace-assets` file must match the published asset, the manifest without
@@ -180,4 +181,5 @@ tag, same commit, same frozen manifest and same documents. Nothing is
 uploaded or patched on it, so the first run's `publication` block stays the
 record. The default stays `fail`: a publication workflow dispatched for a
 version already out, by mistake or for an old version, stops before it
-declares, pushes or bumps anything again.
+declares, pushes or bumps anything again. Pass `resume` in a publication
+workflow only when that would be harmless.
