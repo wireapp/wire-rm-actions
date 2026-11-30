@@ -65,7 +65,7 @@ text{font-family:Inter,Helvetica,Arial,sans-serif;font-size:13px;fill:#1f2933}
 <text class="s" x="446" y="634" text-anchor="start">channel dev or stable; version == appVersion</text>
 <rect class="box gray legacy" x="432" y="802" width="330" height="68" rx="10"/>
 <text class="t" x="446" y="826" text-anchor="start">S3 Helm repository (interim)</text>
-<text class="s" x="446" y="844" text-anchor="start">helm-s3, for deployments that still read one</text>
+<text class="s" x="446" y="844" text-anchor="start">AWS CLI, for deployments that still read one</text>
 <text class="s" x="446" y="862" text-anchor="start">same package again = no-op</text>
 <rect class="box green" x="432" y="696" width="330" height="92" rx="10"/>
 <text class="t" x="446" y="720" text-anchor="start">Release managers</text>
