@@ -2,7 +2,7 @@
   "schemaVersion": "wire.component-release/v1alpha2",
   "component": "rm-actions",
   "version": "0.2.0",
-  "summary": "Clearer release manager refusals, dev images that expire, safer chart publication, chart-only manifests. No input changes: repin the actions.",
+  "summary": "Clearer release manager refusals, dev images that expire, safer chart publication, chart-only manifests. No breaking change: repin the actions.",
   "upgrade_from": ">=0.1.0",
   "changes": [
     {

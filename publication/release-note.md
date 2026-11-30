@@ -1,9 +1,9 @@
 # wire-rm-actions 0.2.0
 
 The second release of the shared actions, from the first weeks of use by the
-components. Nothing changes in the inputs of the actions: a workflow pinned at
-0.1.0 keeps working when it moves to 0.2.0, and gets clearer messages and a
-few fixes.
+components. No existing input changes and the new ones are optional: a
+workflow pinned at 0.1.0 keeps working when it moves to 0.2.0, and gets
+clearer messages and a few fixes.
 
 ## What changes
 
