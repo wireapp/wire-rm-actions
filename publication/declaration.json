@@ -156,6 +156,14 @@
       "links": [
         "https://github.com/wireapp/wire-rm-actions/pull/21"
       ]
+    },
+    {
+      "kind": "added",
+      "description": "The reusable workflow dev-build takes the release manager URLs as the secrets RM_STAGING_URL and RM_PROD_URL of its caller, masked in the log; the variables of the same name still work.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/30"
+      ]
     }
   ],
   "migrations": [],

@@ -61,6 +61,9 @@ clearer messages, a few fixes and a new action for extra charts.
   until then, and release mode gives `X.Y.Z` or `X.Y.Z-<channel>.1`. When a GA
   and a pre-release of a later version sit on the same commit, a dev build now
   starts from the pre-release, as release mode does.
+- The reusable workflow **dev-build** takes the release manager URLs as the
+  secrets `RM_STAGING_URL` and `RM_PROD_URL` of its caller (`secrets:`), which
+  the runner masks in the log. The variables of the same name still work.
 - This repository declares its own releases to the release managers, as
   component `rm-actions`, once the release is published.
 - This repository releases itself the way it asks components to: the three
