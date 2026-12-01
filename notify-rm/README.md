@@ -145,9 +145,10 @@ that repository is bound to.
   step before the script starts, and masks only secrets: **a URL given as
   `${{ vars.… }}` appears in clear in the job log**. In a public repository, keep
   the URLs in secrets (`${{ secrets.RM_STAGING_URL }}`), which the runner masks.
-  The reusable workflow [dev-build](../.github/workflows/dev-build.yml) reads the
-  `RM_STAGING_URL` and `RM_PROD_URL` variables, so with it the URLs are visible:
-  in a public component, call `notify-rm` yourself.
+  The reusable workflow [dev-build](../.github/workflows/dev-build.yml) takes the
+  `RM_STAGING_URL` and `RM_PROD_URL` secrets from its caller (`secrets:`), so the
+  URLs are masked. It still falls back on the variables of the same name for
+  existing callers, and then they are visible.
 - **Success**: any `2xx`. Otherwise the response body (500 bytes at most) is
   shown in the log, never interpreted as workflow commands.
 - **`401`**: the credential was refused, a configuration error and not an

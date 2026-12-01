@@ -33,7 +33,7 @@ on:
         type: string
         default: quay.io
       rm-staging-url:
-        description: Staging release manager URL; default the RM_STAGING_URL variable.
+        description: Staging release manager URL; default the RM_STAGING_URL secret, then the variable.
         type: string
         default: ""
       rm-staging-audience:
@@ -41,7 +41,7 @@ on:
         type: string
         default: wire-release-manager-staging
       rm-prod-url:
-        description: Prod release manager URL; default the RM_PROD_URL variable.
+        description: Prod release manager URL; default the RM_PROD_URL secret, then the variable.
         type: string
         default: ""
       rm-prod-audience:
@@ -51,6 +51,15 @@ on:
       rm-required:
         type: boolean
         default: false
+    secrets:
+      RM_STAGING_URL:
+        description: >-
+          Staging release manager URL. The runner masks a secret in the job
+          log: use it in a public repository.
+        required: false
+      RM_PROD_URL:
+        description: Prod release manager URL, same rules as RM_STAGING_URL.
+        required: false
     outputs:
       version:
         value: ${{ jobs.build.outputs.version }}
@@ -104,9 +113,9 @@ jobs:
           password: ${{ steps.quay.outputs.token }}
       - uses: wireapp/wire-rm-actions/notify-rm@v0.2.0-rc.1
         with:
-          rm-staging-url: ${{ inputs.rm-staging-url || vars.RM_STAGING_URL }}
+          rm-staging-url: ${{ inputs.rm-staging-url || secrets.RM_STAGING_URL || vars.RM_STAGING_URL }}
           rm-staging-audience: ${{ inputs.rm-staging-audience }}
-          rm-prod-url: ${{ inputs.rm-prod-url || vars.RM_PROD_URL }}
+          rm-prod-url: ${{ inputs.rm-prod-url || secrets.RM_PROD_URL || vars.RM_PROD_URL }}
           rm-prod-audience: ${{ inputs.rm-prod-audience }}
           component: ${{ inputs.component }}
           version: ${{ steps.version.outputs.version }}
