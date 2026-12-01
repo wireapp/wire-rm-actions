@@ -144,6 +144,9 @@ jobs:
       component: my-component
       chart-path: charts/my-chart
       quay-robot: wire+gha_my-component
+    secrets:
+      RM_STAGING_URL: ${{ secrets.RM_STAGING_URL }}
+      RM_PROD_URL: ${{ secrets.RM_PROD_URL }}
 ```
 
 | Input | Default | |
@@ -154,7 +157,7 @@ jobs:
 | `quay-robot` | required | Federated robot account of the team, with a federation entry for the job's subject ([quay-login](quay-login/README.md)). |
 | `release-branches` | `^(dev\|develop\|release/.+\|release-.+)$` | Branches without a `<branch>` identifier in their versions. |
 | `registry` | `quay.io` | OCI registry host. |
-| `rm-staging-url`, `rm-prod-url` | the `RM_STAGING_URL`, `RM_PROD_URL` variables | Release manager URLs. Variables are printed in the step log: in a public component, call [notify-rm](notify-rm/README.md) with secrets instead. |
+| `rm-staging-url`, `rm-prod-url` | the `RM_STAGING_URL`, `RM_PROD_URL` secrets passed to the workflow, then the variables of the same name | Release manager URLs. Pass them as secrets, which the runner masks. The variable fallback is kept for existing callers: a variable is printed in the step log. |
 | `rm-staging-audience`, `rm-prod-audience` | `wire-release-manager-staging`, `wire-release-manager-prod` | OIDC audiences of the release managers ([notify-rm](notify-rm/README.md#oidc-mode-no-token-to-store)). |
 | `rm-required` | `false` | Fail the job when a declaration fails. |
 
