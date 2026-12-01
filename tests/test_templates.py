@@ -36,6 +36,14 @@ def test_the_repair_declares_the_release_with_its_date():
     assert "released-at: ${{ steps.release.outputs.released-at }}" in text
 
 
+def test_the_repair_reads_the_release_manager_urls_from_secrets_first():
+    """An empty URL is skipped with a warning: a component that keeps the URLs in secrets
+    would repair nothing with the variables alone."""
+    text = (ROOT / "templates" / "repair-publication.yml").read_text()
+    for name in ("RM_STAGING_URL", "RM_PROD_URL"):
+        assert f"${{{{ secrets.{name} || vars.{name} }}}}" in text
+
+
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda p: p.name)
 def test_publication_lock(template: Path):
     text = template.read_text()

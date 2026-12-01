@@ -162,9 +162,9 @@ jobs:
           meta: |
             commit=${{ steps.manifest.outputs.source-commit }}
             branch=${{ steps.manifest.outputs.source-ref }}
-          rm-staging-url: ${{ vars.RM_STAGING_URL }}
+          rm-staging-url: ${{ secrets.RM_STAGING_URL || vars.RM_STAGING_URL }}
           rm-staging-audience: wire-release-manager-staging
-          rm-prod-url: ${{ vars.RM_PROD_URL }}
+          rm-prod-url: ${{ secrets.RM_PROD_URL || vars.RM_PROD_URL }}
           rm-prod-audience: wire-release-manager-prod
           required: true
 
