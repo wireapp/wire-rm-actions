@@ -51,11 +51,12 @@ commit and its GitHub Release.
    pre-release, then again for the GA); `publication/release-note.md` and
    `publication/declaration.json` describe X.Y.Z (`make ci` validates them).
 2. Once merged, run the `Prepare release` workflow on `dev` with the type and
-   the bump that give that version (`minor` for X.Y.0; the default is `patch`). It
-   checks the inputs, the CI of the commit, the three publication files and
-   the pinned refs, and creates the draft release with the note, the
-   declaration and the compatibility file; the body carries the changelog and
-   the line consumers pin.
+   the bump that give that version: `minor` for the first release of X.Y.0,
+   then `patch`, the default, which continues its pre-releases up to the GA
+   (`minor` again would open the next minor). It checks the inputs, the CI of
+   the commit, the three publication files and the pinned refs, and creates
+   the draft release with the note, the declaration and the compatibility
+   file; the body carries the changelog and the line consumers pin.
 3. A release manager reviews the draft and approves the `release-publication`
    environment on that run. The publication checks the draft against its
    source commit, publishes it, which creates the tag `vX.Y.Z`, then declares
