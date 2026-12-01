@@ -2,7 +2,7 @@
   "schemaVersion": "wire.component-release/v1alpha2",
   "component": "rm-actions",
   "version": "0.2.0",
-  "summary": "Clearer release manager refusals, dev images that expire, safer chart publication, chart-only manifests, a repair of a publication that failed after the tag, a new action for extra charts. Existing inputs are unchanged, except one build-image combination that now fails (see the note): repin the actions.",
+  "summary": "Clearer release manager refusals, dev images that expire, safer chart publication, chart-only manifests, a repair of a publication that failed after the tag, a new action for extra charts. Existing inputs are unchanged, except one build-image combination that now fails and publish-chart-s3, which needs the region of its bucket or the right to read it (see the note): repin the actions.",
   "upgrade_from": ">=0.1.0",
   "changes": [
     {
@@ -139,6 +139,23 @@
       "description": "The repository releases itself with the standard publication files and workflows, documented in docs/releasing.md.",
       "breaking": false,
       "links": []
+    },
+    {
+      "kind": "changed",
+      "description": "publish-chart-s3 pushes with the AWS CLI and helm repo index, without the helm-s3 plugin, on Helm 3 and Helm 4; the helm-s3-version input is gone, and an empty aws-region asks S3 for the region of the bucket: set aws-region or allow s3:GetBucketLocation.",
+      "breaking": true,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/24",
+        "https://github.com/wireapp/wire-rm-actions/pull/26"
+      ]
+    },
+    {
+      "kind": "fixed",
+      "description": "draft-release quotes the reason GitHub gives when it refuses a publication, a tag ruleset for instance.",
+      "breaking": false,
+      "links": [
+        "https://github.com/wireapp/wire-rm-actions/pull/21"
+      ]
     }
   ],
   "migrations": [],

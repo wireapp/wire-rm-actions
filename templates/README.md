@@ -19,13 +19,18 @@ the publication of the draft is idempotent.
 
 A publication that fails **after** the tag is repaired with
 `repair-publication.yml`: it asks [draft-release](../draft-release/README.md)
-to accept the published release (`if-published: resume`, which a publication
-workflow does not pass, so a publication run again for a version already out
-fails instead), checks the assets against the manifest, and replays the
-steps asked for. It also serves when one step must be replayed on its own, or
-when the declaration must go out again after a fix in the release manager.
-It needs a typed confirmation (`v<version>`), a reason, and the approval of
-the `release-publication` environment.
+to accept the published release (`if-published: resume`), checks the assets
+against the manifest, and replays the steps asked for. It also serves when
+one step must be replayed on its own, or when the declaration must go out
+again after a fix in the release manager. It needs a typed confirmation
+(`v<version>`), a reason, and the approval of the `release-publication`
+environment.
+
+A publication workflow leaves `if-published` at `fail`, so a publication run
+again for a version already out stops, unless every step after its tag can
+run twice. The publication of this repository is such a case: its only step
+after the tag is the declaration, so it passes `resume` and a failed
+declaration is replayed by running the job again.
 
 ## The declaration, sent again
 
@@ -33,7 +38,8 @@ The release manager takes a record identical to the one it holds as a no-op,
 and refuses with `409` a different record for a version locked in a published
 bundle. So the repair declares the release exactly as published: the manifest
 comes from the release asset, with the `publication` block of the first run,
-and the chart digest is read back from the registry, not pushed again.
+the date is the publication date of the GitHub Release, and the chart digest
+is read back from the registry, not pushed again.
 
 ## One publication at a time
 

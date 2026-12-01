@@ -166,10 +166,11 @@ publishes to the `stable` channel, any other build to `dev`.
 
 [`templates/`](templates/README.md) holds workflows a component copies:
 `repair-publication.yml` replays the steps after the tag of a published
-release (declaration, S3 chart, wire-builds) from its assets. It is the one
-workflow that asks [draft-release](draft-release/README.md) to accept a
-release already published (`if-published: resume`), unchanged; a publication
-run for a version already out fails.
+release (declaration, S3 chart, wire-builds) from its assets. It asks
+[draft-release](draft-release/README.md) to accept a release already
+published (`if-published: resume`), unchanged. A publication workflow passes
+that input only when every step after its tag can run twice; without it, a
+publication run for a version already out fails.
 
 ## Pin a release
 

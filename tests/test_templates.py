@@ -31,6 +31,11 @@ def test_the_repair_asks_to_accept_the_published_release():
     assert "if-published: resume" in text
 
 
+def test_the_repair_declares_the_release_with_its_date():
+    text = (ROOT / "templates" / "repair-publication.yml").read_text()
+    assert "released-at: ${{ steps.release.outputs.released-at }}" in text
+
+
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda p: p.name)
 def test_publication_lock(template: Path):
     text = template.read_text()
