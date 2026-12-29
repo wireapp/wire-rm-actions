@@ -18,10 +18,18 @@
 #   sha256_of <file> hex digest, with sha256sum or shasum (macOS)
 #   summary <line>...
 #                    lines appended to the job summary ($GITHUB_STEP_SUMMARY) when set
+#   $jq_text         jq functions for text that comes from a repository or an image, a
+#                    file name for instance: clean (one line, no control character)
+#                    and cell (the same, inside `...` in a table of the job summary)
 
 # shellcheck disable=SC2034 # used by the sourcing scripts
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly here
+
+# shellcheck disable=SC2016,SC2034 # jq code, used by the sourcing scripts
+readonly jq_text='
+def clean: tostring | gsub("[[:cntrl:]]"; "?");
+def cell: clean | gsub("`"; "?") | gsub("[|]"; "\\|");'
 
 die() {
   echo "::error::$*" >&2

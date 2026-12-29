@@ -8,6 +8,10 @@
 *.key
 *secret*
 *.kubeconfig
+# The secrets-scan action is code
+!secrets-scan/
+!scripts/secrets-scan.sh
+!tests/test_secrets_scan.py
 
 # Local tools and caches (make tools)
 .tools/

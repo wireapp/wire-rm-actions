@@ -72,7 +72,7 @@ and this repository's own [`publication/`](../publication/).
 |---|---|---|
 | image and chart | [build-image](../build-image/README.md) at the version with provenance and SBOM (an expiring image without them), then [publish-chart](../publish-chart/README.md) to `oci://quay.io/wire/charts/dev/<name>` | [promote-image](../promote-image/README.md) tags the candidate's digest with the release tag, [publish-chart](../publish-chart/README.md) pushes the packaged chart of the draft to the `stable` channel for a GA, to `dev` for a pre-release |
 | chart only | the same without the image (`chart-only: true` in the manifest) | the same without the image |
-| other files (a bundle, an archive) | `extra-artifacts-json` of the manifest, attached to the release | verified by sha256 against the manifest |
+| other files (a bundle, an archive, an SBOM) | `extra-artifacts-json` of the manifest, attached to the release | verified by sha256 against the manifest |
 | nothing (this repository) | no dev build | the tagged commit and the GitHub Release |
 
 The image goes before the chart: a chart must never point at a missing image.
@@ -115,7 +115,8 @@ adds (`request_id`, `rm_origin`, `expected_version`, `release_note`,
    validates the declaration and gathers the documents;
    [compatibility](../compatibility/README.md) checks the file.
 4. The artifacts of the candidate are packaged or resolved (the dev build of
-   the source commit), the manifest is written, the
+   the source commit), [scan-image](../scan-image/README.md) can refuse the
+   image, the manifest is written, the
    [changelog](../changelog/README.md) since the previous release is composed
    into the body.
 5. [draft-release](../draft-release/README.md) creates the draft GitHub Release

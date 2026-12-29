@@ -1,0 +1,88 @@
+name: Wire scan image
+description: >-
+  Scan a pushed image by digest with Trivy, before promote-image gives it its
+  release tag: known vulnerabilities and secrets, on every platform. Fails on a
+  finding of the given severities. Writes a CycloneDX SBOM per platform. Logs in
+  only when a user is given (otherwise the job is already logged in, e.g. by
+  quay-login).
+inputs:
+  repository:
+    description: Image repository, e.g. quay.io/wire/my-component.
+    required: true
+  digest:
+    description: sha256 digest of the image, e.g. the digest output of build-image.
+    required: true
+  severity:
+    description: Severities that fail the scan, comma-separated, among UNKNOWN, LOW, MEDIUM, HIGH and CRITICAL.
+    default: HIGH,CRITICAL
+  ignore-unfixed:
+    description: "true: a vulnerability no version fixes yet does not fail the scan; false: it does."
+    default: "true"
+  ignore-file:
+    description: Path of a Trivy ignore file (.trivyignore or .trivyignore.yaml) listing the accepted findings; empty accepts none.
+    default: ""
+  output-dir:
+    description: Directory for the SBOMs; empty uses a new temporary directory.
+    default: ""
+  username:
+    description: Registry user; empty when the job is already logged in.
+    default: ""
+  password:
+    description: Registry password or token, with username.
+    default: ""
+  trivy-version:
+    description: Release of Trivy installed for this job (vX.Y.Z); change trivy-sha256 with it.
+    default: v0.77.0
+  trivy-sha256:
+    description: sha256 of the Trivy release archive for the runner (default the Linux x86_64 archive of the default version; another version or architecture needs its own).
+    default: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+outputs:
+  findings:
+    description: How many findings failed the scan; empty when it could not finish.
+    value: ${{ steps.scan.outputs.findings }}
+  platforms:
+    description: The platforms scanned, comma-separated.
+    value: ${{ steps.scan.outputs.platforms }}
+  sbom-files:
+    description: Paths of the SBOMs, one per line, as the assets input of draft-release takes them.
+    value: ${{ steps.scan.outputs.sbom-files }}
+  artifacts-json:
+    description: The SBOMs as a JSON array of {type, file, sha256}, as the extra-artifacts-json input of release-manifest takes them.
+    value: ${{ steps.scan.outputs.artifacts-json }}
+runs:
+  using: composite
+  steps:
+    # In a directory of this job only, put on PATH by the step below (never
+    # through GITHUB_PATH, which would reach every later step).
+    - shell: bash
+      env:
+        TOOL: trivy
+        TOOL_VERSION: ${{ inputs.trivy-version }}
+        TOOL_SHA256: ${{ inputs.trivy-sha256 }}
+        DEST: ${{ runner.temp }}/wire-trivy
+      run: "$GITHUB_ACTION_PATH/../scripts/install-scanner.sh"
+    - if: inputs.username != ''
+      shell: bash
+      env:
+        REPOSITORY: ${{ inputs.repository }}
+        REGISTRY_USER: ${{ inputs.username }}
+        REGISTRY_PASSWORD: ${{ inputs.password }}
+      run: printf '%s' "$REGISTRY_PASSWORD" | docker login "${REPOSITORY%%/*}" --username "$REGISTRY_USER" --password-stdin
+    - id: scan
+      shell: bash
+      env:
+        REPOSITORY: ${{ inputs.repository }}
+        DIGEST: ${{ inputs.digest }}
+        SEVERITY: ${{ inputs.severity }}
+        IGNORE_UNFIXED: ${{ inputs.ignore-unfixed }}
+        IGNORE_FILE: ${{ inputs.ignore-file }}
+        OUTPUT_DIR: ${{ inputs.output-dir }}
+        SCANNER_BIN: ${{ runner.temp }}/wire-trivy
+      run: PATH="$SCANNER_BIN:$PATH" "$GITHUB_ACTION_PATH/../scripts/scan-image.sh"
+    # The login lands in ~/.docker/config.json on the runner's disk: removed
+    # here, even on failure, when this action made it.
+    - if: always() && inputs.username != ''
+      shell: bash
+      env:
+        REPOSITORY: ${{ inputs.repository }}
+      run: docker logout "${REPOSITORY%%/*}" || true

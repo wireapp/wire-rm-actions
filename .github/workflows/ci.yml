@@ -301,6 +301,30 @@ jobs:
         env:
           MANIFEST: ${{ steps.manifest.outputs.manifest }}
         run: jq -e '.kind == "dev" and (.compatibility.provides | length) == 4 and .compatibility.includes == [] and .documents == {}' "$MANIFEST"
+      # The commits of this event; the Secrets scan job reads the whole history.
+      - id: leaks
+        uses: ./secrets-scan
+      - name: Check the secrets scan
+        env:
+          FINDINGS: ${{ steps.leaks.outputs.findings }}
+        run: '[[ $FINDINGS == 0 ]]'
+      # A public image with a handful of packages and several platforms. CRITICAL only: a
+      # vulnerability published tomorrow should not fail this job.
+      - id: scan
+        uses: ./scan-image
+        with:
+          repository: gcr.io/distroless/static-debian13
+          digest: sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a
+          severity: CRITICAL
+      - name: Check the image scan
+        env:
+          PLATFORMS: ${{ steps.scan.outputs.platforms }}
+          FILES: ${{ steps.scan.outputs.sbom-files }}
+          ARTIFACTS: ${{ steps.scan.outputs.artifacts-json }}
+        run: |
+          [[ $PLATFORMS == linux/amd64,* ]]
+          jq -e '.bomFormat == "CycloneDX" and (.components | length) > 0' "$(head -n 1 <<<"$FILES")"
+          [[ $(jq length <<<"$ARTIFACTS") == $(wc -l <<<"$FILES") ]]
       # No release manager URL: both are skipped with a warning, even when required.
       - uses: ./notify-rm
         with:
