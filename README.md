@@ -30,6 +30,8 @@ what was built.
 | 🪣 | [**publish-chart-s3**](publish-chart-s3/README.md) | Interim: pushes a packaged chart to an S3 Helm repository (AWS CLI, no Helm plugin) for the deployments that still read one, never overwriting a published version. |
 | 🧳 | [**publish-extra-chart**](publish-extra-chart/README.md) | For extra charts that repackage an upstream release: packages the chart with its own version and appVersion and pushes it like publish-chart, never overwriting a published version. |
 | 🔁 | [**wire-builds-bump**](wire-builds-bump/README.md) | Points the wire-builds entry of a chart at a published version and bumps the build version, in one commit; a no-op when already there, retried when another commit lands in between. |
+| 🕵️ | [**secrets-scan**](secrets-scan/README.md) | Searches the commits of a pull request or a push for secrets, or the whole history (gitleaks); a secret that a later commit removes is still found. |
+| 🔬 | [**scan-image**](scan-image/README.md) | Scans a candidate image by digest, on every platform, before it gets its release tag (Trivy): refuses a fixable high or critical vulnerability and a secret, and writes an SBOM per platform. |
 
 Each action has its own page: definition, inputs and outputs, a copy-paste
 example, and the reasons behind its design.
@@ -107,7 +109,9 @@ then [version](version/README.md) in release mode, the
 [release declaration](release-declaration/README.md), the
 [release documents](release-documents/README.md) and the
 [release manifest](release-manifest/README.md) go into a
-[draft release](draft-release/README.md). Publication verifies the manifest,
+[draft release](draft-release/README.md). A component that builds an image can
+run [scan-image](scan-image/README.md) on it before the draft is created.
+Publication verifies the manifest,
 runs [promote-image](promote-image/README.md),
 [publish-chart](publish-chart/README.md) with `chart-file`, completes the
 manifest, publishes the draft GitHub Release, which creates the tag, and only
@@ -198,8 +202,8 @@ uses: wireapp/wire-rm-actions/version@<sha> # vX.Y.Z
 
 - Secrets reach a step through `env:` or stdin only, never a command line or a
   `${{ }}` expression inside `run:`.
-- Every third-party action is pinned by SHA; the tools of the CI are pinned
-  with their sha256.
+- Every third-party action is pinned by SHA; the tools of the CI, and those the
+  actions install, are pinned with their sha256.
 - Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 
 ## Development

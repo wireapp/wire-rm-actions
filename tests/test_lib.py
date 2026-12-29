@@ -96,3 +96,8 @@ def test_summary_without_a_step_summary_file_is_silent():
     result = _bash('summary "### Title"; echo after')
     assert result.returncode == 0
     assert result.stdout == "after\n"
+
+
+def test_jq_text_keeps_a_foreign_text_on_one_line_and_in_its_cell():
+    result = _bash("""jq -rn --arg t $'a\\n::error::b|c`d' "$jq_text"' $t | clean, cell'""")
+    assert result.stdout == "a?::error::b|c`d\na?::error::b\\|c?d\n", result.stderr

@@ -16,7 +16,9 @@
 [draft-release](../draft-release/README.md) ·
 [publish-chart-s3](../publish-chart-s3/README.md) ·
 [publish-extra-chart](../publish-extra-chart/README.md) ·
-[wire-builds-bump](../wire-builds-bump/README.md)
+[wire-builds-bump](../wire-builds-bump/README.md) ·
+[secrets-scan](../secrets-scan/README.md) ·
+[scan-image](../scan-image/README.md)
 
 # publish-chart
 
